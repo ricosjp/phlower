@@ -44,6 +44,7 @@ from phlower.nn._core_modules._time_series_to_features import (
 from phlower.nn._core_modules._transolver_attention import (
     TransolverAttention,
 )
+from phlower.nn._core_modules._vertex_concatenate import VertexConcatenate
 from phlower.nn._interface_module import IPhlowerCoreModule
 
 _all_models: list[type[IPhlowerCoreModule]] = [
@@ -83,6 +84,7 @@ _all_models: list[type[IPhlowerCoreModule]] = [
     TCN,
     TimeSeriesToFeatures,
     TransolverAttention,
+    VertexConcatenate,
 ]
 
 _name2model = {cls.get_nn_name(): cls for cls in _all_models}

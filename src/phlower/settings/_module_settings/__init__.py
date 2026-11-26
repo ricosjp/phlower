@@ -81,6 +81,9 @@ from phlower.settings._module_settings._time_series_to_features_setting import (
 from phlower.settings._module_settings._transolver_attention_setting import (
     TransolverAttentionSetting,
 )
+from phlower.settings._module_settings._vertex_concatenate_setting import (
+    VertexConcatenateSetting,
+)
 
 _layer_settings: list[type[IPhlowerLayerParameters]] = [
     AccessorSetting,
@@ -119,4 +122,5 @@ _layer_settings: list[type[IPhlowerLayerParameters]] = [
     TCNSetting,
     TimeSeriesToFeaturesSetting,
     TransolverAttentionSetting,
+    VertexConcatenateSetting,
 ]
