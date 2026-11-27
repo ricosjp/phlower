@@ -21,6 +21,7 @@ def test__can_call_parameters():
         ("identity", lambda x: x),
         ("tanh", torch.tanh),
         ("relu", torch.relu),
+        ("silu", torch.nn.functional.silu),
     ],
 )
 def test__activation(

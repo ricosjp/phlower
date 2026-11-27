@@ -62,6 +62,11 @@ def gelu(x: torch.Tensor, approximate: str = "none") -> torch.Tensor:
     return torch.nn.functional.gelu(x, approximate=approximate)
 
 
+def silu(x: torch.Tensor) -> torch.Tensor:
+    """Sigmoid linear unit: SiLU(x) = x σ(x), with σ the logistic sigmoid."""
+    return torch.nn.functional.silu(x)
+
+
 _TensorLike = TypeVar("_TensorLike", torch.Tensor, PhlowerTensor)
 
 
@@ -77,6 +82,7 @@ class ActivationSelector:
         "leaky_relum0p5": leaky_relum0p5,
         "relu": torch.relu,
         "sigmoid": torch.sigmoid,
+        "silu": silu,
         "smooth_leaky_relu": _SMOOTH_LEAKY_RELU,
         "sqrt": torch.sqrt,
         "tanh": torch.tanh,

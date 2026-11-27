@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 * Add opt-in activation checkpointing for MLP, GCN, IsoGCN and EnEquivariantMLP modules via `checkpoint: true`
+* Add `silu` (Sigmoid Linear Unit, `torch.nn.functional.silu`) to the available activations
 
 
 ## [0.4.0] - 2026-09-26
