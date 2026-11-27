@@ -25,7 +25,8 @@ def test__raise_error_when_undefined_activation(name: str):
 
 
 @pytest.mark.parametrize(
-    "name", ["sigmoid", "tanh", "smooth_leaky_relu", "sin", "cos", "exp"]
+    "name",
+    ["sigmoid", "silu", "tanh", "smooth_leaky_relu", "sin", "cos", "exp"],
 )
 def test__raise_error_when_nonlinear_activation_with_dimensioned_tensor(
     name: str,
@@ -102,6 +103,29 @@ def test__gelu_with_phlower_tensor():
     y = phlower.nn.functional.gelu(x)
     assert isinstance(y, PhlowerTensor)
     assert y.shape == x.shape
+
+
+@pytest.mark.parametrize("dimension", [None, {}])
+@pytest.mark.parametrize("input_shape", [(3, 4), (2, 5, 8), (1, 10, 3, 1)])
+def test__silu_with_phlower_tensor(
+    input_shape: tuple[int, ...], dimension: dict | None
+):
+    x = torch.randn(*input_shape, dtype=torch.float64)
+    tensor = phlower_tensor(x, dimension=dimension)
+    y = phlower.nn.functional.silu(tensor)
+    assert isinstance(y, PhlowerTensor)
+    assert y.dimension == tensor.dimension
+    torch.testing.assert_close(y.to_tensor(), torch.nn.functional.silu(x))
+
+
+def test__silu_with_torch_tensor():
+    x = torch.linspace(-3, 3, 7, dtype=torch.float64, requires_grad=True)
+    y = phlower.nn.functional.silu(x)
+    expected = torch.nn.functional.silu(x)
+    torch.testing.assert_close(y, expected)
+    torch.testing.assert_close(
+        torch.autograd.grad(y.sum(), x), torch.autograd.grad(expected.sum(), x)
+    )
 
 
 def test__reciprocal():

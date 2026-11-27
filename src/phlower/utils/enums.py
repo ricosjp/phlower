@@ -64,6 +64,7 @@ class ActivationType(StrEnum):
     leaky_relum0p5 = "leaky_relum0p5"
     relu = "relu"
     sigmoid = "sigmoid"
+    silu = "silu"
     smooth_leaky_relu = "smooth_leaky_relu"
     sqrt = "sqrt"
     tanh = "tanh"
