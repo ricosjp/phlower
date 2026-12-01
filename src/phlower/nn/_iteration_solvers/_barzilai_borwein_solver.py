@@ -15,6 +15,10 @@ from phlower.nn._interface_iteration_solver import (
     IFIterationSolver,
     IOptimizeProblem,
 )
+from phlower.nn._iteration_solvers._fixed_point_adjoint import (
+    attach_fixed_point_adjoint_gradient,
+    create_fixed_point_adjoint_solver,
+)
 from phlower.settings._iteration_solver_setting import (
     BarzilaiBoweinSolverSetting,
     IPhlowerIterationSolverSetting,
@@ -105,6 +109,70 @@ class _IterataionStateChecker:
         )
 
 
+def _barzilai_borwein_core(
+    problem: IOptimizeProblem,
+    initial_values: IPhlowerTensorCollections,
+    self: BarzilaiBorweinSolver,
+) -> IPhlowerTensorCollections:
+    v_history = _FixedSizeMemory(max_length=2)
+    gradients_history = _FixedSizeMemory(max_length=2)
+
+    assert self.max_iterations > 1
+    h_inputs = initial_values
+    v_next = h_inputs.mask(self._keys)
+
+    for _ in range(self.max_iterations):
+        gradient = problem.gradient(
+            h_inputs,
+            update_keys=self._keys,
+            operator_keys=self._operator_keys,
+        )
+
+        v_history.append(v_next)
+        gradients_history.append(gradient)
+
+        criteria = gradient.apply(torch.linalg.norm)
+
+        self._iterated_state = self._iteration_checker.examine(
+            criteria=criteria, current_state=self._iterated_state
+        )
+
+        _finished = self._iterated_state.is_finished(self.max_iterations)
+
+        v_next = self._compute_v_next(
+            v_history=v_history,
+            gradients_history=gradients_history,
+        )
+
+        if _finished:
+            break
+
+        # NOTE: update only considered variables
+        h_inputs = h_inputs | v_next
+
+    if self._iterated_state.is_diverged:
+        _diverged_msg = self._iterated_state.get_diverged_message(criteria)
+        _logger.warning(_diverged_msg)
+
+    if self._skip_last_update:
+        return h_inputs.mask(self._keys)
+
+    if (
+        self._iterated_state.is_diverged
+        and self._exit_before_update_when_diverged
+    ):
+        _logger.info(
+            "Exit before update."
+            "Set exit_before_update_when_diverged as False "
+            "to avoid this message."
+        )
+        return h_inputs.mask(self._keys)
+
+    # NOTE: update only considered variables
+    h_inputs = h_inputs | v_next
+    return h_inputs.mask(self._keys)
+
+
 # Barzilai–Borwein Method
 class BarzilaiBorweinSolver(IFIterationSolver):
     @classmethod
@@ -125,6 +193,11 @@ class BarzilaiBorweinSolver(IFIterationSolver):
         operator_keys: list[str] | None = None,
         exit_before_update_when_diverged: bool = False,
         skip_last_update: bool = False,
+        exact_backward_flag: bool = True,
+        adjoint_max_iterations: int = 100,
+        adjoint_convergence_threshold: float = 1.0e-12,
+        adjoint_divergence_threshold: float = 1.0e8,
+        absolute_eval: bool = True,
     ) -> None:
         self._keys = update_keys
 
@@ -157,6 +230,20 @@ class BarzilaiBorweinSolver(IFIterationSolver):
                 "Set skip_last_update as False to avoid this message."
             )
 
+        self._exact_backward_flag = exact_backward_flag
+        # The adjoint solver is only used when the iteration graph is not kept.
+        self._fixed_point_adjoint_solver = (
+            None
+            if exact_backward_flag
+            else create_fixed_point_adjoint_solver(
+                max_iterations=adjoint_max_iterations,
+                convergence_threshold=adjoint_convergence_threshold,
+                divergence_threshold=adjoint_divergence_threshold,
+            )
+        )
+
+        self._absolute_eval = absolute_eval
+
     @property
     def max_iterations(self) -> int:
         return self._iteration_checker._max_iterations
@@ -185,63 +272,39 @@ class BarzilaiBorweinSolver(IFIterationSolver):
         initial_values: IPhlowerTensorCollections,
         problem: IOptimizeProblem,
     ) -> IPhlowerTensorCollections:
-        v_history = _FixedSizeMemory(max_length=2)
-        gradients_history = _FixedSizeMemory(max_length=2)
+        """Run the BB iteration.
 
-        assert self.max_iterations > 1
-        h_inputs = initial_values
-        v_next = h_inputs.mask(self._keys)
+        With exact_backward_flag, gradients are backpropagated through all
+        iterations. Otherwise, the iteration runs without a graph and the
+        gradient at the returned values is given by the adjoint method,
+        which assumes the residual vanishes there.
+        """
+        if self._exact_backward_flag:
+            return _barzilai_borwein_core(problem, initial_values, self)
 
-        for _ in range(self.max_iterations):
-            gradient = problem.gradient(
-                h_inputs,
-                update_keys=self._keys,
-                operator_keys=self._operator_keys,
+        with torch.no_grad():
+            x_star = _barzilai_borwein_core(problem, initial_values, self)
+        x_star = x_star.apply(lambda v: v.detach())
+
+        if not torch.is_grad_enabled():
+            return x_star
+
+        if not self._iterated_state.is_converged:
+            _logger.warning(
+                "BB solver did not converge. The adjoint gradient assumes "
+                "a vanishing residual and may be inaccurate."
             )
 
-            v_history.append(v_next)
-            gradients_history.append(gradient)
-
-            criteria = gradient.apply(torch.linalg.norm)
-
-            self._iterated_state = self._iteration_checker.examine(
-                criteria=criteria, current_state=self._iterated_state
-            )
-
-            _finished = self._iterated_state.is_finished(self.max_iterations)
-
-            v_next = self._compute_v_next(
-                v_history=v_history,
-                gradients_history=gradients_history,
-            )
-
-            if _finished:
-                break
-
-            # NOTE: update only considered variables
-            h_inputs = h_inputs | v_next
-
-        if self._iterated_state.is_diverged:
-            _diverged_msg = self._iterated_state.get_diverged_message(criteria)
-            _logger.warning(_diverged_msg)
-
-        if self._skip_last_update:
-            return h_inputs.mask(self._keys)
-
-        if (
-            self._iterated_state.is_diverged
-            and self._exit_before_update_when_diverged
-        ):
-            _logger.info(
-                "Exit before update."
-                "Set exit_before_update_when_diverged as False "
-                "to avoid this message."
-            )
-            return h_inputs.mask(self._keys)
-
-        # NOTE: update only considered variables
-        h_inputs = h_inputs | v_next
-        return h_inputs.mask(self._keys)
+        return attach_fixed_point_adjoint_gradient(
+            problem,
+            initial_values,
+            x_star,
+            keys=self._keys,
+            operator_keys=self._operator_keys,
+            fixed_point_adjoint_solver=self._fixed_point_adjoint_solver,
+            solver_name="BB",
+            absolute_eval=self._absolute_eval,
+        )
 
     def _compute_v_next(
         self,

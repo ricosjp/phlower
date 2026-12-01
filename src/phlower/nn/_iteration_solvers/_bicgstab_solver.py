@@ -184,6 +184,7 @@ def _bicgstab_iteration(
         if _has_zero(rho):
             _logger.warning("BiCGStab solver has diverged (rho = 0).")
             self._is_converged = False
+            self._is_diverged = True
             break
         if itr == 0:
             p = phlower_tensor_collection(
@@ -242,6 +243,7 @@ def _bicgstab_iteration(
         if _has_zero(t_norm):
             _logger.warning("BiCGStab solver has diverged (t = 0).")
             self._is_converged = False
+            self._is_diverged = True
             break
         omega = (
             self._inner(t.mask(self._update_keys), s.mask(self._update_keys))
@@ -251,6 +253,7 @@ def _bicgstab_iteration(
         if _has_zero(omega):
             _logger.warning("BiCGStab solver has diverged (omega = 0).")
             self._is_converged = False
+            self._is_diverged = True
             break
 
         # x(i) = x(i-1) + alpha * M^-1 p(i-1) + omega * M^-1 s(i)
@@ -276,6 +279,7 @@ def _bicgstab_iteration(
         if criteria > self._divergence_threshold:
             _logger.warning("BiCGStab solver has diverged.")
             self._is_converged = False
+            self._is_diverged = True
             break
 
         rho_prev = rho
@@ -464,6 +468,7 @@ class BiCGStabSolver(IFIterationSolver):
         # internal status
         self._n_iterated = 0
         self._is_converged = False
+        self._is_diverged = False
 
         assert self._max_iterations > 1, "max_iterations should be > 1"
         self._validate_keys(
@@ -498,9 +503,14 @@ class BiCGStabSolver(IFIterationSolver):
     def zero_residuals(self) -> None:
         self._n_iterated = 0
         self._is_converged = False
+        self._is_diverged = False
 
     def get_converged(self) -> bool:
         return self._is_converged
+
+    def get_diverged(self) -> bool:
+        """True if the last solve stopped by divergence or breakdown."""
+        return self._is_diverged
 
     def run(
         self,

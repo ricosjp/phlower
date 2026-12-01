@@ -217,6 +217,32 @@ class BarzilaiBoweinSolverSetting(
     and it is recommended to set this to False. Defaults to False.
     """
 
+    exact_backward_flag: bool = pydantic.Field(default=True)
+    """
+    If True, the backward operation is strictly reversing of all the
+    BB iterations. If False, the gradient at the converged values is
+    computed by the adjoint method, which does not keep the iteration graph.
+    """
+
+    adjoint_max_iterations: int = pydantic.Field(100, gt=0)
+    """
+    Maximum number of iteration for BiCGStab in adjoint method
+    """
+
+    adjoint_convergence_threshold: float = pydantic.Field(1.0e-12, gt=0)
+    """
+    Convergence threshold for BiCGStab in adjoint method.
+    Applied to the squared residual norm of the adjoint system as an
+    absolute value.
+    """
+
+    adjoint_divergence_threshold: float = pydantic.Field(1.0e8, gt=0)
+    """
+    Divergence threshold for BiCGStab in adjoint method.
+    Applied to the squared residual norm of the adjoint system as an
+    absolute value.
+    """
+
     # special keyward to forbid extra fields in pydantic
     model_config = pydantic.ConfigDict(
         extra="forbid", frozen=True, validate_default=True
@@ -342,12 +368,16 @@ class BroydenSolverSetting(pydantic.BaseModel, IPhlowerIterationSolverSetting):
 
     adjoint_convergence_threshold: float = 1.0e-8
     """
-    Convergence threshold for BiCGStab in adjoint method
+    Convergence threshold for BiCGStab in adjoint method.
+    Applied to the squared residual norm of the adjoint system as an
+    absolute value.
     """
 
     adjoint_divergence_threshold: float = 1.0e8
     """
-    Divergence threshold for BiCGStab in adjoint method
+    Divergence threshold for BiCGStab in adjoint method.
+    Applied to the squared residual norm of the adjoint system as an
+    absolute value.
     """
 
     # special keyword to forbid extra fields in pydantic
