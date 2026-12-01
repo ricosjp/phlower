@@ -39,6 +39,9 @@ from phlower.settings._module_settings._fixed_norm_setting import (
     FixedNormSetting,
 )
 from phlower.settings._module_settings._gcn_setting import GCNSetting
+from phlower.settings._module_settings._graph_laplacian_setting import (
+    GraphLaplacianSetting,
+)
 from phlower.settings._module_settings._identity_setting import IdentitySetting
 from phlower.settings._module_settings._isogcn_setting import IsoGCNSetting
 from phlower.settings._module_settings._layer_norm_setting import (
@@ -102,6 +105,7 @@ _layer_settings: list[type[IPhlowerLayerParameters]] = [
     EnEquivariantTCNSetting,
     FixedNormSetting,
     GCNSetting,
+    GraphLaplacianSetting,
     IdentitySetting,
     IsoGCNSetting,
     LayerNormSetting,
