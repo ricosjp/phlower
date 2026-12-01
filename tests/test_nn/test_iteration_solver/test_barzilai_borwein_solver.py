@@ -253,6 +253,7 @@ def test__all_input_value_has_grad(bb_type: str, array: list[list[float]]):
         divergence_threshold=100000,
         update_keys=["x"],
         bb_type=bb_type,
+        exact_backward_flag=True,
     )
 
     array = torch.tensor(array, requires_grad=True)
@@ -290,6 +291,7 @@ def test__grad_is_none_when_residual_is_diverged(
         # Set very small divergence threshold to make sure the solver diverges
         update_keys=["x"],
         bb_type=bb_type,
+        exact_backward_flag=True,
     )
 
     array = torch.tensor(array, requires_grad=True)
@@ -328,6 +330,7 @@ def test__grad_is_not_none_when_residual_is_diverged(
         update_keys=["x"],
         bb_type=bb_type,
         exit_before_update_when_diverged=True,
+        exact_backward_flag=True,
     )
 
     array = torch.tensor(array, requires_grad=True)
@@ -365,6 +368,7 @@ def test__grad_is_none_when_skip_last_update(
         update_keys=["x"],
         bb_type=bb_type,
         skip_last_update=True,
+        exact_backward_flag=True,
     )
 
     array = torch.tensor(array, requires_grad=True)

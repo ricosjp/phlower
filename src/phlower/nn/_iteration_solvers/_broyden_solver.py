@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import dataclasses as dc
 from collections import deque
-from functools import partial
 from typing import NamedTuple
 
 import torch
@@ -17,9 +16,9 @@ from phlower.nn._interface_iteration_solver import (
     IFIterationSolver,
     IOptimizeProblem,
 )
-from phlower.nn._iteration_solvers._bicgstab_solver import (
-    BiCGStabSolver,
-    _bicgstab_core,
+from phlower.nn._iteration_solvers._fixed_point_adjoint import (
+    attach_fixed_point_adjoint_gradient,
+    create_fixed_point_adjoint_solver,
 )
 from phlower.settings._iteration_solver_setting import (
     BroydenSolverSetting,
@@ -37,10 +36,6 @@ class _BroydenFixedParameters:
 
     # Contract all elements to a scalar inner product.
     _INNER: str = "...,...->"
-
-    # All update keys are packed into this single key for the adjoint solve,
-    # so that the Krylov inner products cover the coupled system.
-    _ADJOINT_KEY: str = "_broyden_adjoint"
 
 
 def _inner(a: PhlowerTensor, b: PhlowerTensor) -> PhlowerTensor:
@@ -231,157 +226,6 @@ def _broyden_core(
     return h_inputs.mask(self._keys)
 
 
-class _AdjointIdentity(torch.autograd.Function):
-    """Identity in forward; the backward solves the adjoint system.
-
-    Applied after the one-step re-evaluation z = x* - R(x*), the returned
-    w with (dR/dx)^T w = grad_output then propagates through z to every
-    tensor R depends on, including tensors held inside the problem.
-    """
-
-    @staticmethod
-    def forward(
-        ctx: torch.autograd.function.FunctionCtx,
-        solve_adjoint: partial,
-        *tensors: torch.Tensor,
-    ) -> tuple[torch.Tensor, ...]:
-        ctx.solve_adjoint = solve_adjoint
-        return tuple(t.view_as(t) for t in tensors)
-
-    @staticmethod
-    def backward(
-        ctx: torch.autograd.function.FunctionCtx,
-        *grad_outputs: torch.Tensor,
-    ) -> tuple:
-        return (None, *ctx.solve_adjoint(grad_outputs))
-
-
-def _solve_adjoint(
-    problem: IOptimizeProblem,
-    initial_values: IPhlowerTensorCollections,
-    x_star: IPhlowerTensorCollections,
-    self: BroydenSolver,
-    grad_outputs: tuple[torch.Tensor, ...],
-) -> tuple[torch.Tensor, ...]:
-    """Solve (dR/dx)^T w = grad_outputs at the converged point x*.
-
-    The residual is re-evaluated here so that its graph is only kept
-    while the backward runs.
-    """
-    keys = self._keys
-    x_leaf = phlower_tensor_collection({k: x_star[k].detach() for k in keys})
-    for k in keys:
-        x_leaf[k].to_tensor().requires_grad_(True)
-    with torch.enable_grad():
-        R = problem.gradient(
-            initial_values | x_leaf,
-            update_keys=keys,
-            operator_keys=self._operator_keys,
-        )
-    R_tensors = tuple(R[k].to_tensor() for k in keys)
-    x_tensors = tuple(x_leaf[k].to_tensor() for k in keys)
-    sizes = [t.numel() for t in x_tensors]
-
-    def _unpack(packed: torch.Tensor) -> tuple[torch.Tensor, ...]:
-        return tuple(
-            t.reshape(x.shape)
-            for t, x in zip(packed.split(sizes), x_tensors, strict=True)
-        )
-
-    def _pack(tensors: tuple[torch.Tensor, ...]) -> torch.Tensor:
-        return torch.cat([t.reshape(-1) for t in tensors])
-
-    def rmatvec(
-        v: IPhlowerTensorCollections,
-        update_keys: list[str],
-        operator_keys: list[str] | None = None,
-    ) -> IPhlowerTensorCollections:
-        grads = torch.autograd.grad(
-            R_tensors,
-            x_tensors,
-            grad_outputs=_unpack(
-                v[_BroydenFixedParameters._ADJOINT_KEY].to_tensor()
-            ),
-            retain_graph=True,
-            allow_unused=True,
-        )
-        grads = tuple(
-            torch.zeros_like(x) if g is None else g
-            for g, x in zip(grads, x_tensors, strict=True)
-        )
-        return phlower_tensor_collection(
-            {_BroydenFixedParameters._ADJOINT_KEY: _pack(grads)}
-        )
-
-    # Adjoint variables have units of dL/dx, so they are kept dimensionless.
-    b = phlower_tensor_collection(
-        {_BroydenFixedParameters._ADJOINT_KEY: _pack(grad_outputs)}
-    )
-    w0 = phlower_tensor_collection(
-        {
-            _BroydenFixedParameters._ADJOINT_KEY: torch.zeros_like(
-                b[_BroydenFixedParameters._ADJOINT_KEY].to_tensor()
-            )
-        }
-    )
-
-    self._adjoint_solver.zero_residuals()
-    (w,) = _bicgstab_core(rmatvec, b, w0, self._adjoint_solver)
-    if not torch.isfinite(w).all():
-        raise FloatingPointError(
-            "Broyden solver encountered NaN or Inf in the adjoint solution. "
-            "The Jacobian of the residual may be singular at the returned "
-            "values."
-        )
-    return _unpack(w)
-
-
-def _attach_implicit_gradient(
-    problem: IOptimizeProblem,
-    initial_values: IPhlowerTensorCollections,
-    x_star: IPhlowerTensorCollections,
-    self: BroydenSolver,
-) -> IPhlowerTensorCollections:
-    """Attach the implicit-function gradient to the converged values x*.
-
-    Returns x* unchanged in value. Its gradient is
-    dL/dtheta = w^T d(x - R)/dtheta with (dR/dx)^T w = dL/dx*.
-    """
-    keys = self._keys
-    with torch.enable_grad():
-        R = problem.gradient(
-            initial_values | x_star,
-            update_keys=keys,
-            operator_keys=self._operator_keys,
-        )
-        z = phlower_tensor_collection({k: x_star[k] - R[k] for k in keys})
-
-    if not any(z[k].to_tensor().requires_grad for k in keys):
-        return x_star
-
-    # Keep the converged values while gradients flow through z.
-    out = phlower_tensor_collection(
-        {k: x_star[k] + (z[k] - z[k].detach()) for k in keys}
-    )
-    solve_adjoint = partial(
-        _solve_adjoint, problem, initial_values, x_star, self
-    )
-    tensors = _AdjointIdentity.apply(
-        solve_adjoint, *[out[k].to_tensor() for k in keys]
-    )
-    return phlower_tensor_collection(
-        {
-            k: PhlowerTensor(
-                t,
-                dimension_tensor=out[k].dimension,
-                is_time_series=out[k].is_time_series,
-                is_voxel=out[k].is_voxel,
-            )
-            for k, t in zip(keys, tensors, strict=True)
-        }
-    )
-
-
 class BroydenSolver(IFIterationSolver):
     @classmethod
     def from_setting(
@@ -403,6 +247,7 @@ class BroydenSolver(IFIterationSolver):
         adjoint_max_iterations: int = 100,
         adjoint_convergence_threshold: float = 1.0e-12,
         adjoint_divergence_threshold: float = 1.0e8,
+        absolute_eval: bool = True,
     ) -> None:
         self._keys = update_keys
 
@@ -427,18 +272,18 @@ class BroydenSolver(IFIterationSolver):
             is_diverged=False,
         )
 
-        # Thresholds apply to the squared residual norm of the adjoint system.
-        if exact_backward_flag:
-            self._adjoint_solver = None
-        else:
-            self._adjoint_solver = BiCGStabSolver(
+        # The adjoint solver is only used when the iteration graph is not kept.
+        self._fixed_point_adjoint_solver = (
+            None
+            if exact_backward_flag
+            else create_fixed_point_adjoint_solver(
                 max_iterations=adjoint_max_iterations,
                 convergence_threshold=adjoint_convergence_threshold,
                 divergence_threshold=adjoint_divergence_threshold,
-                update_keys=[_BroydenFixedParameters._ADJOINT_KEY],
-                dict_variable_to_right={},
-                dict_variable_to_dirichlet={},
             )
+        )
+
+        self._absolute_eval = absolute_eval
 
     @property
     def max_iterations(self) -> int:
@@ -506,4 +351,13 @@ class BroydenSolver(IFIterationSolver):
         if not torch.is_grad_enabled():
             return x_star
 
-        return _attach_implicit_gradient(problem, initial_values, x_star, self)
+        return attach_fixed_point_adjoint_gradient(
+            problem,
+            initial_values,
+            x_star,
+            keys=self._keys,
+            operator_keys=self._operator_keys,
+            fixed_point_adjoint_solver=self._fixed_point_adjoint_solver,
+            solver_name="Broyden",
+            absolute_eval=self._absolute_eval,
+        )
