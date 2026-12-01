@@ -1,0 +1,51 @@
+misc:
+
+  tests:
+    MLP0: [10, 16]
+    LAPLACIAN: [16, 16]
+    MLP1: [16, 3]
+
+model:
+  inputs:
+    - name: feature0
+      members:
+        - name: feature0
+          n_last_dim: 10
+
+  fields:
+    - name: support1
+
+  network:
+    nn_type: GROUP
+    name: LAPLACIAN_MODEL
+    inputs:
+      - name: feature0
+        n_last_dim: 10
+
+    outputs:
+      - name: out_feature0
+        n_last_dim: 3
+
+    modules:
+      - nn_type: MLP
+        name: MLP0
+        input_keys:
+          - feature0
+        destinations:
+          - LAPLACIAN
+        nn_parameters:
+          nodes: [-1, 16]
+
+      - nn_type: GraphLaplacian
+        name: LAPLACIAN
+        destinations:
+          - MLP1
+        nn_parameters:
+          support_name: support1
+          factor: 24.0
+
+      - nn_type: MLP
+        name: MLP1
+        output_key: out_feature0
+        nn_parameters:
+          nodes: [-1, 3]

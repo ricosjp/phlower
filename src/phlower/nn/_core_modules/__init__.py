@@ -15,6 +15,7 @@ from phlower.nn._core_modules._en_equivariant_mlp import EnEquivariantMLP
 from phlower.nn._core_modules._en_equivariant_tcn import EnEquivariantTCN
 from phlower.nn._core_modules._fixed_norm import FixedNorm
 from phlower.nn._core_modules._gcn import GCN
+from phlower.nn._core_modules._graph_laplacian import GraphLaplacian
 from phlower.nn._core_modules._identity import Identity
 from phlower.nn._core_modules._iso_gcn import IsoGCN
 from phlower.nn._core_modules._layer_norm import LayerNorm
@@ -63,6 +64,7 @@ _all_models: list[type[IPhlowerCoreModule]] = [
     Einsum,
     FixedNorm,
     GCN,
+    GraphLaplacian,
     Identity,
     IsoGCN,
     LayerNorm,
