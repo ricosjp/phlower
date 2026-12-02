@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import pathlib
+import time
 import traceback
 from collections.abc import Callable
 from datetime import timedelta
@@ -998,7 +999,12 @@ def _setup_parallel_env(
 
 
 def _cleanup_parallel():
+    # get_backend() must be called before the process group is destroyed.
+    is_gloo = dist.get_backend() == "gloo"
     dist.destroy_process_group()
+    if is_gloo:
+        # Give Gloo workers time to finish before Python shuts down.
+        time.sleep(0.05)
 
 
 class _TrainingStateSetup:
