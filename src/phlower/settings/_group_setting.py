@@ -154,6 +154,7 @@ class GroupModuleSetting(
     cg: Conjugate gradient method is used to converge iteration results.
     broyden: limited-memory good Broyden method is used
       to converge iteration results.
+    anderson: Anderson acceleration is used to converge iteration results.
     """
 
     is_steady_problem: bool = Field(False, frozen=True)

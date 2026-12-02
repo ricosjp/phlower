@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import deque
-from typing import Generic, Literal, NamedTuple, TypeVar
+from typing import Generic, Literal, TypeVar
 
 import torch
 from phlower_tensor import PhlowerTensor
@@ -18,6 +18,10 @@ from phlower.nn._interface_iteration_solver import (
 from phlower.nn._iteration_solvers._fixed_point_adjoint import (
     attach_fixed_point_adjoint_gradient,
     create_fixed_point_adjoint_solver,
+)
+from phlower.nn._iteration_solvers._fixed_point_iteration_state import (
+    IterationState,
+    IterationStateChecker,
 )
 from phlower.settings._iteration_solver_setting import (
     BarzilaiBoweinSolverSetting,
@@ -56,57 +60,6 @@ class _FixedSizeMemory(Generic[T]):
     @property
     def oldest(self) -> T:
         return self._values[0]
-
-
-class _IterationState(NamedTuple):
-    """
-    This class represents the state of iteration.
-    """
-
-    n_iterated: int
-    is_converged: bool
-    is_diverged: bool
-
-    def is_finished(self, max_iterations: int) -> bool:
-        if self.is_converged or self.is_diverged:
-            return True
-        if self.n_iterated >= max_iterations:
-            return True
-        return False
-
-    def get_diverged_message(self, criteria: float) -> str:
-        return (
-            f"BB solver has diverged at iteration {self.n_iterated}."
-            f" with criteria value {criteria}. "
-        )
-
-
-class _IterataionStateChecker:
-    def __init__(
-        self,
-        max_iterations: int,
-        convergence_threshold: float,
-        divergence_threshold: float,
-    ):
-        self._max_iterations = max_iterations
-        self._convergence_threshold = convergence_threshold
-        self._divergence_threshold = divergence_threshold
-
-    def examine(
-        self,
-        criteria: IPhlowerTensorCollections,
-        current_state: _IterationState,
-    ) -> _IterationState:
-
-        n_iterated = current_state.n_iterated + 1
-        is_diverged = criteria > self._divergence_threshold
-        is_converged = criteria < self._convergence_threshold
-
-        return _IterationState(
-            n_iterated=n_iterated,
-            is_converged=is_converged,
-            is_diverged=is_diverged,
-        )
 
 
 def _barzilai_borwein_core(
@@ -151,7 +104,9 @@ def _barzilai_borwein_core(
         h_inputs = h_inputs | v_next
 
     if self._iterated_state.is_diverged:
-        _diverged_msg = self._iterated_state.get_diverged_message(criteria)
+        _diverged_msg = self._iterated_state.get_diverged_message(
+            "BB", criteria
+        )
         _logger.warning(_diverged_msg)
 
     if self._skip_last_update:
@@ -211,12 +166,12 @@ class BarzilaiBorweinSolver(IFIterationSolver):
             exit_before_update_when_diverged
         )
 
-        self._iteration_checker = _IterataionStateChecker(
+        self._iteration_checker = IterationStateChecker(
             max_iterations=max_iterations,
             convergence_threshold=convergence_threshold,
             divergence_threshold=divergence_threshold,
         )
-        self._iterated_state = _IterationState(
+        self._iterated_state = IterationState(
             n_iterated=0,
             is_converged=False,
             is_diverged=False,
@@ -257,7 +212,7 @@ class BarzilaiBorweinSolver(IFIterationSolver):
         return self._iteration_checker._divergence_threshold
 
     def zero_residuals(self) -> None:
-        self._iterated_state = _IterationState(
+        self._iterated_state = IterationState(
             n_iterated=0, is_converged=False, is_diverged=False
         )
 
