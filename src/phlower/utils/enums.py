@@ -87,6 +87,7 @@ class PhlowerIterationSolverType(StrEnum):
     cg = "cg"  # conjugate gradient
     bicgstab = "bicgstab"  # BiCGStab
     broyden = "broyden"
+    anderson = "anderson"  # Anderson acceleration
 
 
 class PhlowerCGPreconditionType(StrEnum):

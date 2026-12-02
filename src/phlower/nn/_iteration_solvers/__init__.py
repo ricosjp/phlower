@@ -1,4 +1,7 @@
 from phlower.nn._interface_iteration_solver import IFIterationSolver
+from phlower.nn._iteration_solvers._anderson_acceleration import (
+    AndersonAccelerationSolver,
+)
 from phlower.nn._iteration_solvers._barzilai_borwein_solver import (
     BarzilaiBorweinSolver,
 )
@@ -22,6 +25,7 @@ _name2solver: dict[str, type[IFIterationSolver]] = {
     PhlowerIterationSolverType.cg.name: ConjugateGradientSolver,
     PhlowerIterationSolverType.bicgstab.name: BiCGStabSolver,
     PhlowerIterationSolverType.broyden.name: BroydenSolver,
+    PhlowerIterationSolverType.anderson.name: AndersonAccelerationSolver,
 }
 
 
