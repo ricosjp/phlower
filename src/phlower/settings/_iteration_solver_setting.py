@@ -463,6 +463,33 @@ class AndersonAccelerationSolverSetting(
     and then exit the iteration. Defaults to False.
     """
 
+    exact_backward_flag: bool = pydantic.Field(default=True)
+    """
+    If True, the backward operation is strictly reversing of all the
+    Anderson Acceleration iterations. If False, the gradient at the converged
+    values is computed by the adjoint method, which does not keep the
+    iteration graph.
+    """
+
+    adjoint_max_iterations: int = pydantic.Field(100, gt=0)
+    """
+    Maximum number of iteration for BiCGStab in adjoint method
+    """
+
+    adjoint_convergence_threshold: float = pydantic.Field(1.0e-12, gt=0)
+    """
+    Convergence threshold for BiCGStab in adjoint method.
+    Applied to the squared residual norm of the adjoint system as an
+    absolute value.
+    """
+
+    adjoint_divergence_threshold: float = pydantic.Field(1.0e8, gt=0)
+    """
+    Divergence threshold for BiCGStab in adjoint method.
+    Applied to the squared residual norm of the adjoint system as an
+    absolute value.
+    """
+
     # special keyword to forbid extra fields in pydantic
     model_config = pydantic.ConfigDict(
         extra="forbid", frozen=True, validate_default=True

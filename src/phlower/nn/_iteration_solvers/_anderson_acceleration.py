@@ -13,6 +13,10 @@ from phlower.nn._interface_iteration_solver import (
     IFIterationSolver,
     IOptimizeProblem,
 )
+from phlower.nn._iteration_solvers._fixed_point_adjoint import (
+    attach_fixed_point_adjoint_gradient,
+    create_fixed_point_adjoint_solver,
+)
 from phlower.nn._iteration_solvers._fixed_point_iteration_state import (
     IterationState,
     IterationStateChecker,
@@ -119,6 +123,78 @@ def _anderson_step(
     return x_next
 
 
+def _anderson_acceleration_core(
+    problem: IOptimizeProblem,
+    initial_values: IPhlowerTensorCollections,
+    self: AndersonAccelerationSolver,
+) -> IPhlowerTensorCollections:
+    h_inputs = initial_values
+    v = h_inputs.mask(self._keys)
+    self._check_finite(v, stage="initial values", iteration=0)
+
+    # memory_length differences need memory_length + 1 iterates.
+    histories: dict[str, deque[tuple[PhlowerTensor, PhlowerTensor]]] = {
+        k: deque(maxlen=self._memory_length + 1) for k in self._keys
+    }
+
+    for _ in range(self.max_iterations):
+        R = problem.gradient(
+            h_inputs,
+            update_keys=self._keys,
+            operator_keys=self._operator_keys,
+        )
+
+        iteration = self._iterated_state.n_iterated + 1
+        self._check_finite(R, stage="residual", iteration=iteration)
+        criteria = R.apply(torch.linalg.norm)
+        self._check_finite(criteria, stage="residual norm", iteration=iteration)
+
+        # Fixed-point map G(x) = x - R(x), so g = G(x) - x = -R(x).
+        for k in self._keys:
+            histories[k].append((v[k], -R[k]))
+
+        self._iterated_state = self._iteration_checker.examine(
+            criteria=criteria, current_state=self._iterated_state
+        )
+
+        _finished = self._iterated_state.is_finished(self.max_iterations)
+
+        v_next = self._calculate_next(histories)
+
+        if _finished:
+            break
+
+        self._check_finite(v_next, stage="updated values", iteration=iteration)
+
+        h_inputs = h_inputs | v_next
+        v = v_next
+
+    if self._iterated_state.is_diverged:
+        _diverged_msg = self._iterated_state.get_diverged_message(
+            "Anderson acceleration", criteria
+        )
+        _logger.warning(_diverged_msg)
+
+    if (
+        self._iterated_state.is_diverged
+        and self._exit_before_update_when_diverged
+    ):
+        _logger.info(
+            "Exit before update."
+            "Set exit_before_update_when_diverged as False "
+            "to avoid this message."
+        )
+        return h_inputs.mask(self._keys)
+
+    self._check_finite(
+        v_next,
+        stage="updated values",
+        iteration=self._iterated_state.n_iterated,
+    )
+    h_inputs = h_inputs | v_next
+    return h_inputs.mask(self._keys)
+
+
 class AndersonAccelerationSolver(IFIterationSolver):
     """Anderson acceleration (type-II) for the fixed-point iteration
     x <- x - R(x), where R is the residual returned by
@@ -146,6 +222,11 @@ class AndersonAccelerationSolver(IFIterationSolver):
         regularization: float = 1e-4,
         operator_keys: list[str] | None = None,
         exit_before_update_when_diverged: bool = False,
+        exact_backward_flag: bool = True,
+        adjoint_max_iterations: int = 100,
+        adjoint_convergence_threshold: float = 1.0e-12,
+        adjoint_divergence_threshold: float = 1.0e8,
+        absolute_eval: bool = True,
     ) -> None:
         self._keys = update_keys
         self._memory_length = memory_length
@@ -155,6 +236,8 @@ class AndersonAccelerationSolver(IFIterationSolver):
         self._exit_before_update_when_diverged = (
             exit_before_update_when_diverged
         )
+
+        self._exact_backward_flag = exact_backward_flag
 
         self._iteration_checker = IterationStateChecker(
             max_iterations=max_iterations,
@@ -166,6 +249,19 @@ class AndersonAccelerationSolver(IFIterationSolver):
             is_converged=False,
             is_diverged=False,
         )
+
+        # The adjoint solver is only used when the iteration graph is not kept.
+        self._fixed_point_adjoint_solver = (
+            None
+            if exact_backward_flag
+            else create_fixed_point_adjoint_solver(
+                max_iterations=adjoint_max_iterations,
+                convergence_threshold=adjoint_convergence_threshold,
+                divergence_threshold=adjoint_divergence_threshold,
+            )
+        )
+
+        self._absolute_eval = absolute_eval
 
     @property
     def max_iterations(self) -> int:
@@ -233,74 +329,36 @@ class AndersonAccelerationSolver(IFIterationSolver):
 
         Checks cover the updated variables, residuals and their norms, and
         updates actually adopted, including the returned final update.
+
+        With exact_backward_flag, gradients are backpropagated through all
+        iterations. Otherwise, the iteration runs without a graph and the
+        gradient at the returned values is given by the adjoint method.
         """
-        h_inputs = initial_values
-        v = h_inputs.mask(self._keys)
-        self._check_finite(v, stage="initial values", iteration=0)
 
-        # memory_length differences need memory_length + 1 iterates.
-        histories: dict[str, deque[tuple[PhlowerTensor, PhlowerTensor]]] = {
-            k: deque(maxlen=self._memory_length + 1) for k in self._keys
-        }
+        if self._exact_backward_flag:
+            return _anderson_acceleration_core(problem, initial_values, self)
 
-        for _ in range(self.max_iterations):
-            R = problem.gradient(
-                h_inputs,
-                update_keys=self._keys,
-                operator_keys=self._operator_keys,
-            )
+        with torch.no_grad():
+            x_star = _anderson_acceleration_core(problem, initial_values, self)
+        x_star = x_star.apply(lambda v: v.detach())
 
-            iteration = self._iterated_state.n_iterated + 1
-            self._check_finite(R, stage="residual", iteration=iteration)
-            criteria = R.apply(torch.linalg.norm)
-            self._check_finite(
-                criteria, stage="residual norm", iteration=iteration
-            )
+        if not torch.is_grad_enabled():
+            return x_star
 
-            # Fixed-point map G(x) = x - R(x), so g = G(x) - x = -R(x).
-            for k in self._keys:
-                histories[k].append((v[k], -R[k]))
-
-            self._iterated_state = self._iteration_checker.examine(
-                criteria=criteria, current_state=self._iterated_state
-            )
-
-            _finished = self._iterated_state.is_finished(self.max_iterations)
-
-            v_next = self._calculate_next(histories)
-
-            if _finished:
-                break
-
-            self._check_finite(
-                v_next, stage="updated values", iteration=iteration
-            )
-
-            h_inputs = h_inputs | v_next
-            v = v_next
-
-        if self._iterated_state.is_diverged:
+        if not self._iterated_state.is_converged:
             _logger.warning(
-                self._iterated_state.get_diverged_message(
-                    "Anderson acceleration", criteria
-                )
+                "Anderson Acceleration solver did not converge. "
+                "The adjoint gradient assumes a vanishing residual "
+                "and may be inaccurate."
             )
 
-        if (
-            self._iterated_state.is_diverged
-            and self._exit_before_update_when_diverged
-        ):
-            _logger.info(
-                "Exit before update."
-                "Set exit_before_update_when_diverged as False "
-                "to avoid this message."
-            )
-            return h_inputs.mask(self._keys)
-
-        self._check_finite(
-            v_next,
-            stage="updated values",
-            iteration=self._iterated_state.n_iterated,
+        return attach_fixed_point_adjoint_gradient(
+            problem,
+            initial_values,
+            x_star,
+            keys=self._keys,
+            operator_keys=self._operator_keys,
+            fixed_point_adjoint_solver=self._fixed_point_adjoint_solver,
+            solver_name="AndersonAcceleration",
+            absolute_eval=self._absolute_eval,
         )
-        h_inputs = h_inputs | v_next
-        return h_inputs.mask(self._keys)
