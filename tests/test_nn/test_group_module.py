@@ -20,8 +20,46 @@ from phlower.nn._group_module import _GroupOptimizeProblem
 from phlower.settings import PhlowerSetting
 from phlower.settings._group_setting import GroupModuleSetting
 from phlower.utils import create_simulation_field
+from tests.test_nn._module_reference import coordinate_angles, sine_cosine
 
 _SAMPLE_SETTING_DIR = pathlib.Path(__file__).parent / "data/group"
+
+
+def test__position_encodings_from_yaml() -> None:
+    setting = PhlowerSetting.read_yaml(
+        _SAMPLE_SETTING_DIR / "position_encoding.yml"
+    )
+    setting.model.network.resolve(is_first=True)
+    model = PhlowerGroupModule.from_setting(setting.model.network)
+    positions = torch.tensor(
+        [[0.0, 0.0, 0.0], [2.0, -3.0, 4.0]], requires_grad=True
+    )
+
+    output = model(
+        phlower_tensor_collection({"positions": phlower_tensor(positions)}),
+        field_data=None,
+    )
+
+    values = positions.detach().numpy().astype(np.float64)
+    assert output["features"].dtype == torch.float64
+    assert output["phases"].dtype == torch.float32
+    np.testing.assert_allclose(
+        output["features"].to_numpy(),
+        sine_cosine(values, 8, 100),
+        atol=1e-6,
+        rtol=1e-6,
+    )
+    expected_phases = np.pad(
+        coordinate_angles(values, 4, 100).reshape(2, 3), ((0, 0), (0, 1))
+    )
+    np.testing.assert_allclose(
+        output["phases"].to_numpy(), expected_phases, atol=1e-6, rtol=1e-6
+    )
+    sum(
+        value.to_tensor().square().sum() for value in output.values()
+    ).backward()
+    assert positions.grad is not None
+    assert torch.isfinite(positions.grad).all()
 
 
 @pytest.mark.parametrize("yaml_file", ["with_share_nn.yml"])
