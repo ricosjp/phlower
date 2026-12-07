@@ -32,10 +32,12 @@ from phlower.nn._core_modules._proportional import Proportional
 from phlower.nn._core_modules._rearrange import Rearrange
 from phlower.nn._core_modules._reducer import Reducer
 from phlower.nn._core_modules._residual import Residual
+from phlower.nn._core_modules._rotary_phases import RotaryPhases
 from phlower.nn._core_modules._share import Share
 from phlower.nn._core_modules._similarity_equivariant_mlp import (
     SimilarityEquivariantMLP,
 )
+from phlower.nn._core_modules._sine_cosine_features import SineCosineFeatures
 from phlower.nn._core_modules._slip import Slip
 from phlower.nn._core_modules._spmm import SPMM
 from phlower.nn._core_modules._tcn import TCN
@@ -79,8 +81,10 @@ _all_models: list[type[IPhlowerCoreModule]] = [
     Rearrange,
     Reducer,
     Residual,
+    RotaryPhases,
     Share,
     SimilarityEquivariantMLP,
+    SineCosineFeatures,
     Slip,
     SPMM,
     TCN,

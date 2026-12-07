@@ -1,0 +1,40 @@
+model:
+  inputs:
+    - name: positions
+      members:
+        - name: positions
+          n_last_dim: 3
+
+  network:
+    nn_type: GROUP
+    name: POSITION_ENCODINGS
+    inputs:
+      - name: positions
+        n_last_dim: 3
+    outputs:
+      - name: features
+        n_last_dim: 8
+      - name: phases
+        n_last_dim: 4
+
+    modules:
+      - name: POSITION_FEATURES
+        nn_type: SineCosineFeatures
+        input_keys:
+          - positions
+        output_key: features
+        nn_parameters:
+          width: 8
+          max_wavelength: 100
+          float_type: float64
+
+      - name: POSITION_PHASES
+        nn_type: RotaryPhases
+        input_keys:
+          - positions
+        output_key: phases
+        nn_parameters:
+          width: 16
+          heads: 2
+          max_wavelength: 100
+          float_type: float32
