@@ -4,6 +4,11 @@
 settings
 =============
 
+.. toctree::
+    :maxdepth: 1
+
+    module_configuration
+
 .. autosummary::
     :toctree: generated
 
