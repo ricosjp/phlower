@@ -1,0 +1,147 @@
+﻿:orphan:
+
+phlower.nn.SineCosineFeatures
+=============================
+
+.. currentmodule:: phlower.nn
+
+.. autoclass:: SineCosineFeatures
+
+   
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+      ~SineCosineFeatures.forward
+   
+   
+      ~SineCosineFeatures.from_setting
+   
+   
+   
+   
+   
+   
+      ~SineCosineFeatures.get_nn_name
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+
+
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~SineCosineFeatures.T_destination
+      ~SineCosineFeatures.call_super_init
+      ~SineCosineFeatures.dump_patches
+      ~SineCosineFeatures.training
+   
+   
