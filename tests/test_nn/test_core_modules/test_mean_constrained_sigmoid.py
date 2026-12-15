@@ -19,6 +19,21 @@ def test__can_call_parameters():
     _ = model.parameters()
 
 
+@pytest.mark.parametrize("learnable_slope", [True, False])
+def test__slope_follows_module_device(learnable_slope: bool):
+    model = MeanConstrainedSigmoid(
+        output_feature_dim=10,
+        reference_variable_name="a",
+        learnable_slope=learnable_slope,
+    )
+
+    model.to(device="meta")
+
+    tensors = list(model.parameters())
+    assert tensors
+    assert all(tensor.is_meta for tensor in tensors)
+
+
 @pytest.mark.parametrize("output_feature_dim", [10, 20])
 @pytest.mark.parametrize("reference_variable_name", ["a", "b"])
 @pytest.mark.parametrize("weight_field_name", [None, "w"])
