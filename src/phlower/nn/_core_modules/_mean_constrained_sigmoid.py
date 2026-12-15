@@ -94,7 +94,7 @@ class MeanConstrainedSigmoid(IPhlowerCoreModule, torch.nn.Module):
         self._max_iteration = max_iteration
         self._epsilon = epsilon
 
-        self._slope = phlower_tensor(self._initialize_slope(slope))
+        self._slope = self._initialize_slope(slope)
 
     def _initialize_slope(self, slope: float) -> torch.nn.Parameter:
         if self._learnable_slope:
@@ -180,7 +180,7 @@ class MeanConstrainedSigmoid(IPhlowerCoreModule, torch.nn.Module):
         # Center logits for numerical stability
         t = einsum(
             "f,...f->...f",
-            torch.abs(self._slope.to(dtype=logits.dtype)),
+            phlower_tensor(torch.abs(self._slope)),
             logits - spatial_mean(logits, weight=weight),
         )
 
