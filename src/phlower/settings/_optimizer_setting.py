@@ -31,6 +31,14 @@ class OptimizerSetting(pydantic.BaseModel):
     Allowed parameters depend on the optimizer you choose.
     """
 
+    max_grad_norm: float | None = Field(None, gt=0)
+    """
+    If set, the gradients are scaled before every optimizer step so that
+    their total L2 norm over all parameters is at most this value.
+    Defaults to None, no clipping.
+    See: https://docs.pytorch.org/docs/2.5/generated/torch.nn.utils.clip_grad_norm_.html
+    """
+
     # special keyward to forbid extra fields in pydantic
     model_config = pydantic.ConfigDict(frozen=True, extra="forbid")
 

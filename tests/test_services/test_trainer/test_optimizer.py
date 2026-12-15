@@ -127,3 +127,37 @@ def test__scheduler_parameters(
         params = schedulers[_scheduler.__name__]
         for k, v in params.items():
             assert getattr(optimizer._schedulers[i], k) == v
+
+
+@pytest.mark.parametrize(
+    "max_grad_norm, desired_weight_grad, desired_bias_grad",
+    [
+        (None, 0.75, 2.0),  # no clipping
+        (10.0, 0.75, 2.0),  # the norm 5 is already below 10
+        (1.0, 0.15, 0.4),  # scaled by 1 / 5
+    ],
+)
+def test__clip_gradient_norm(
+    max_grad_norm: float | None,
+    desired_weight_grad: float,
+    desired_bias_grad: float,
+):
+    model = torch.nn.Linear(in_features=4, out_features=4)
+    optimizer = PhlowerOptimizerWrapper(
+        parameters=model.parameters(),
+        optimizer="SGD",
+        max_grad_norm=max_grad_norm,
+    )
+    # The total L2 norm over both parameters is
+    # sqrt(16 * 0.75^2 + 4 * 2^2) = sqrt(9 + 16) = 5
+    model.weight.grad = torch.full((4, 4), 0.75)
+    model.bias.grad = torch.full((4,), 2.0)
+
+    optimizer.step_optimizer()
+
+    torch.testing.assert_close(
+        model.weight.grad, torch.full((4, 4), desired_weight_grad)
+    )
+    torch.testing.assert_close(
+        model.bias.grad, torch.full((4,), desired_bias_grad)
+    )
