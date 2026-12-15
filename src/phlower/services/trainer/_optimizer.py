@@ -20,6 +20,7 @@ class PhlowerOptimizerWrapper:
             schedulers={
                 v.scheduler: v.parameters for v in setting.scheduler_settings
             },
+            max_grad_norm=setting.optimizer_setting.max_grad_norm,
         )
 
     def __init__(
@@ -28,24 +29,31 @@ class PhlowerOptimizerWrapper:
         optimizer: str,
         optimizer_kwargs: dict | None = None,
         schedulers: dict[str, dict] | None = None,
+        max_grad_norm: float | None = None,
     ):
         if optimizer_kwargs is None:
             optimizer_kwargs = {}
         if schedulers is None:
             schedulers = {}
 
+        self._parameters = list(parameters)
         self._optimizer = OptimizerSelector.select(optimizer)(
-            parameters, **optimizer_kwargs
+            self._parameters, **optimizer_kwargs
         )
         self._schedulers = [
             SchedulerSelector.select(k)(self._optimizer, **v)
             for k, v in schedulers.items()
         ]
+        self._max_grad_norm = max_grad_norm
 
     def zero_grad(self):
         self._optimizer.zero_grad()
 
     def step_optimizer(self):
+        if self._max_grad_norm is not None:
+            torch.nn.utils.clip_grad_norm_(
+                self._parameters, self._max_grad_norm
+            )
         self._optimizer.step()
 
     def step_scheduler(self):
