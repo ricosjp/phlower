@@ -20,7 +20,7 @@ dependencies = [
     "scipy>=1.13.0,<2",
     "pycryptodomex>=3.20.0,<4",
     "pyyaml>=6.0.1",
-    "dagstream>=0.1.5",
+    "dagstream>=0.1.7",
     "scikit-learn>=1.5.0,<2",
     "pipe>=2.2,<3",
     "pyvista>=0.43.10,<1",
@@ -89,6 +89,7 @@ conflicts = [
   ],
 ]
 exclude-newer = "7 days"
+exclude-newer-package = { dagstream = false }
 
 preview-features = ["malware-check"]
 

@@ -1,4 +1,5 @@
 import pathlib
+import weakref
 from unittest import mock
 
 import numpy as np
@@ -583,3 +584,34 @@ def test__requires_grad_with_keys():
     # requires_grad is in-place operation
     assert data["input"].to_tensor().requires_grad is True
     assert out["output"].to_tensor().requires_grad is True
+
+
+def test__release_outputs_of_finished_modules_in_prediction():
+    setting = PhlowerSetting.read_yaml(_SAMPLE_SETTING_DIR / "chain.yml")
+    setting.model.network.resolve(is_first=True)
+    group = PhlowerGroupModule.from_setting(setting.model.network)
+    first_output: list[weakref.ref] = []
+    alive_at_last: list[bool] = []
+
+    def keep_reference(result: IPhlowerTensorCollections, **kwards) -> None:
+        first_output.append(weakref.ref(result.unique_item().to_tensor()))
+
+    def check_alive(**kwards) -> None:
+        alive_at_last.append(first_output[0]() is not None)
+
+    group.search_module(
+        "MLP_1", return_adaptor=True
+    ).register_phlower_forward_hook(keep_reference)
+    group.search_module(
+        "MLP_3", return_adaptor=True
+    ).register_phlower_forward_hook(check_alive)
+
+    with torch.no_grad():
+        group.forward(
+            phlower_tensor_collection(
+                {"sample_input": phlower_tensor(torch.rand(10, 3))}
+            ),
+            field_data=None,
+        )
+
+    assert alive_at_last == [False]
