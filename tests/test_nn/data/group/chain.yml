@@ -1,0 +1,39 @@
+model:
+  inputs:
+    - name: sample_input
+
+  network:
+    nn_type: GROUP
+    name: model
+    inputs:
+      - name: sample_input
+        n_last_dim: 3
+
+    outputs:
+      - name: sample_output
+        n_last_dim: 3
+
+    modules:
+      - nn_type: MLP
+        name: MLP_1
+        input_keys:
+          - sample_input
+        output_key: hidden_1
+        destinations:
+          - MLP_2
+        nn_parameters:
+          nodes: [-1, 3]
+
+      - nn_type: MLP
+        name: MLP_2
+        output_key: hidden_2
+        destinations:
+          - MLP_3
+        nn_parameters:
+          nodes: [-1, 3]
+
+      - nn_type: MLP
+        name: MLP_3
+        output_key: sample_output
+        nn_parameters:
+          nodes: [-1, 3]
