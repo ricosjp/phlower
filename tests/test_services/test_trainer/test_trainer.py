@@ -27,6 +27,7 @@ from phlower.services.trainer import PhlowerTrainer
 from phlower.services.trainer._dataloader_helper import prepare_datasets
 from phlower.services.trainer._runners import EvaluationRunner, TrainingRunner
 from phlower.services.trainer._runners._trainer import _BatchStepRunner
+from phlower.services.utils import ForwardAutocast
 from phlower.settings import PhlowerSetting
 from phlower.settings._trainer_setting import (
     ParallelSetting,
@@ -202,6 +203,43 @@ def test__simple_training_without_validation_dataset(
         train_directories=preprocessed_directories,
         output_directory=output_directory,
     )
+
+
+def test__training_in_bfloat16_mixed_precision(
+    prepare_sample_preprocessed_files: None,
+):
+    phlower_path = PhlowerDirectory(_OUTPUT_DIR)
+    preprocessed_directories = list(
+        phlower_path.find_directory(
+            required_filename="preprocessed", recursive=True
+        )
+    )
+    setting = PhlowerSetting.read_yaml(_SETTINGS_DIR / "train.yml")
+    training = setting.training.model_copy(
+        update={"autocast_dtype": "bfloat16"}
+    )
+    setting = setting.model_copy(update={"training": training})
+
+    trainer = PhlowerTrainer.from_setting(setting)
+    output_directory = _OUTPUT_DIR / "model_bfloat16"
+    if output_directory.exists():
+        shutil.rmtree(output_directory)
+
+    with mock.patch.object(
+        ForwardAutocast, "run", autospec=True, side_effect=ForwardAutocast.run
+    ) as run:
+        loss = trainer.train(
+            train_directories=preprocessed_directories,
+            validation_directories=preprocessed_directories,
+            output_directory=output_directory,
+        )
+
+    assert np.isfinite(loss)
+    # Training and validation forwards
+    assert run.call_count > 0
+    assert {call.args[0]._dtype for call in run.call_args_list} == {
+        torch.bfloat16
+    }
 
 
 def test__training_with_multiple_batch_size(
@@ -1490,7 +1528,9 @@ def _run_step(runner: _BatchStepRunner, n_points: int, n_edges: int) -> None:
 
 
 def test__empty_cache_only_when_batch_shapes_change():
-    runner = _BatchStepRunner(gradient_accumulation_steps=1)
+    runner = _BatchStepRunner(
+        gradient_accumulation_steps=1, autocast=ForwardAutocast(None, "cpu")
+    )
 
     # Pretend that a GPU is available, and record the calls to empty_cache
     with (

@@ -13,7 +13,7 @@ from phlower_tensor.collections import (
 from phlower.data import LumpedTensorData
 from phlower.nn import PhlowerGroupModule
 from phlower.services.preprocessing import PhlowerScalingService
-from phlower.services.utils import INoiseAwareScaler
+from phlower.services.utils import ForwardAutocast, INoiseAwareScaler
 from phlower.settings import PhlowerModelSetting, RolloutSetting
 from phlower.utils.calculation_state import CalculationState
 
@@ -29,6 +29,7 @@ class Rollout:
         output_key_map: dict[str, str],
         scalers: PhlowerScalingService,
         noise_scaler: INoiseAwareScaler,
+        autocast: ForwardAutocast,
     ) -> Rollout:
         variables = _resolve_rollout_variables(
             setting,
@@ -41,6 +42,7 @@ class Rollout:
             n_steps=setting.n_steps,
             scalers=scalers,
             noise_scaler=noise_scaler,
+            autocast=autocast,
         )
 
     def __init__(
@@ -49,11 +51,13 @@ class Rollout:
         n_steps: int | None,
         scalers: PhlowerScalingService,
         noise_scaler: INoiseAwareScaler,
+        autocast: ForwardAutocast,
     ):
         self._variables = variables
         self._n_steps = n_steps
         self._scalers = scalers
         self._noise_scaler = noise_scaler
+        self._autocast = autocast
 
     def state_key_map(self) -> dict[str, str]:
         return {v.state: v.state_scaler for v in self._variables}
@@ -96,7 +100,9 @@ class Rollout:
             inputs = other_inputs.snapshot(step)
             inputs.update(currents)
             inputs = self._noise_scaler.apply(inputs)
-            h = model.forward(inputs, field_data=batch.field_data, state=state)
+            h = self._autocast.run(
+                model.forward, inputs, field_data=batch.field_data, state=state
+            )
             h = self._noise_scaler.remove_training_scaling(h)
 
             increments = _to_numpy_dict(

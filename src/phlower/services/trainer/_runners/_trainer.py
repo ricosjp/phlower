@@ -12,7 +12,11 @@ from phlower.nn import PhlowerGroupModule
 from phlower.services.loss_operations import LossCalculator
 from phlower.services.trainer._handlers import PhlowerHandlersRunner
 from phlower.services.trainer._optimizer import PhlowerOptimizerWrapper
-from phlower.services.utils import INoiseAwareScaler, SlidingWindowHelper
+from phlower.services.utils import (
+    ForwardAutocast,
+    INoiseAwareScaler,
+    SlidingWindowHelper,
+)
 from phlower.settings import (
     PhlowerTrainerSetting,
 )
@@ -42,7 +46,8 @@ class TrainingRunner:
         self._loss_calculator = loss_calculator
         self._handlers = handlers
         self._batch_step_runner = _BatchStepRunner(
-            gradient_accumulation_steps=self._trainer_setting.gradient_accumulation_steps
+            gradient_accumulation_steps=self._trainer_setting.gradient_accumulation_steps,
+            autocast=ForwardAutocast.from_setting(trainer_setting),
         )
 
     def run(
@@ -223,8 +228,13 @@ class _UpdateTimingCounter:
 
 
 class _BatchStepRunner:
-    def __init__(self, gradient_accumulation_steps: int = 1):
+    def __init__(
+        self,
+        gradient_accumulation_steps: int,
+        autocast: ForwardAutocast,
+    ):
         self._update_counter = _UpdateTimingCounter(gradient_accumulation_steps)
+        self._autocast = autocast
         self._last_shapes: tuple[tuple[int, ...], ...] | None = None
 
     def run(
@@ -241,8 +251,11 @@ class _BatchStepRunner:
         if self._update_counter.count == 0:
             scheduled_optimizer.zero_grad()
 
-        h = model.forward(
-            tr_batch.x_data, field_data=tr_batch.field_data, state=state
+        h = self._autocast.run(
+            model.forward,
+            tr_batch.x_data,
+            field_data=tr_batch.field_data,
+            state=state,
         )
 
         losses = loss_calculator.calculate(

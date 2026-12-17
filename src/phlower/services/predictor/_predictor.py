@@ -25,6 +25,7 @@ from phlower.services.predictor._result import (
 from phlower.services.predictor._rollout import Rollout
 from phlower.services.preprocessing import PhlowerScalingService
 from phlower.services.utils import (
+    ForwardAutocast,
     SlidingWindowHelper,
     create_noise_aware_scaler,
     merge_slided_outputs,
@@ -129,6 +130,7 @@ class PhlowerPredictor:
         self._noise_scaler = create_noise_aware_scaler(
             saved_setting.model_copy(update={"scaling": scaling})
         )
+        self._autocast = ForwardAutocast.from_setting(self._predict_setting)
         self._rollout = self._create_rollout()
 
     def _determine_label_key_map(self) -> dict[str, str]:
@@ -167,6 +169,7 @@ class PhlowerPredictor:
             output_key_map=self._determine_output_key_map(),
             scalers=self._scalers,
             noise_scaler=self._noise_scaler,
+            autocast=self._autocast,
         )
 
     @overload
@@ -474,7 +477,7 @@ class PhlowerPredictor:
         helper = SlidingWindowHelper(
             batch, self._predict_setting.time_series_sliding
         )
-        h = _batch_forward(self._model, helper, state=state)
+        h = self._autocast.run(_batch_forward, self._model, helper, state=state)
         return self._noise_scaler.remove_training_scaling(h)
 
     def _determine_debug_output_directory(self) -> pathlib.Path:

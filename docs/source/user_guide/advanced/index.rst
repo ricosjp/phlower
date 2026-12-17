@@ -19,6 +19,8 @@ be added separately.
   and convergence criteria for iterative solution methods.
 * :doc:`Working with Time-Series Data <time_series>`: Configure time-series windows, time iteration,
   and prediction that feeds outputs back into subsequent steps.
+* :doc:`Mixed Precision <mixed_precision>`: Run forward passes in bfloat16
+  for speed, keeping selected modules in float32.
 
 .. toctree::
    :maxdepth: 1
@@ -27,3 +29,4 @@ be added separately.
    Activation Checkpointing <activation_checkpointing>
    Iterative Solvers <iterative_solvers>
    Working with Time-Series Data <time_series>
+   Mixed Precision <mixed_precision>
