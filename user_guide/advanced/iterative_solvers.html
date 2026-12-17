@@ -1,0 +1,1346 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Working with Time-Series Data" href="time_series.html"><link rel="prev" title="Activation checkpointing" href="activation_checkpointing.html">
+        <link rel="prefetch" href="../../_static/logo.png" as="image">
+
+    <!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+        <title>Iterative Solvers - phlower v0.5.0.dev0</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery.css?v=c83e6b79" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-binder.css?v=f4aeca0c" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
+    <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=6f7ac79e" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../../index.html"><div class="brand">phlower v0.5.0.dev0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="../../_static/logo.png" alt="Logo"/>
+  </div>
+  
+  
+</a><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../getting_started/index.html">Getting Started</a></li>
+<li class="toctree-l1 current has-children"><a class="reference internal" href="../index.html">User Guide</a><input aria-label="Toggle navigation of User Guide" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../phlower_tensor.html">PhlowerTensor</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../scaling.html">Scaling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models.html">Models</a></li>
+<li class="toctree-l2 current has-children"><a class="reference internal" href="index.html">Advanced Topics</a><input aria-label="Toggle navigation of Advanced Topics" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="activation_checkpointing.html">Activation Checkpointing</a></li>
+<li class="toctree-l3 current current-page"><a class="current reference internal" href="#">Iterative Solvers</a></li>
+<li class="toctree-l3"><a class="reference internal" href="time_series.html">Working with Time-Series Data</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mixed_precision.html">Mixed Precision</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a><input aria-label="Toggle navigation of Tutorials" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../../tutorials/basic_usages/index.html">Key Features</a><input aria-label="Toggle navigation of Key Features" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../tutorials/basic_usages/01_phlower_tensor_basic.html">Phlower Tensor Operation with physical dimension</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../tutorials/basic_usages/02_model_definition_by_yaml_file.html">Model Definition by Yaml file</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../tutorials/basic_usages/03_high_level_api_for_scaling_training_and_prediction.html">High Level API for scaling, training and prediction</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../reference/index.html">Module Reference</a><input aria-label="Toggle navigation of Module Reference" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../../reference/nn.html">nn</a><input aria-label="Toggle navigation of nn" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.Accessor.html">phlower.nn.Accessor</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.Activation.html">phlower.nn.Activation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.Concatenator.html">phlower.nn.Concatenator</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.Dirichlet.html">phlower.nn.Dirichlet</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.ConjugateGradientSolver.html">phlower.nn.ConjugateGradientSolver</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.Contraction.html">phlower.nn.Contraction</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.DeepSets.html">phlower.nn.DeepSets</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.EdgeDifference.html">phlower.nn.EdgeDifference</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.EdgeGather.html">phlower.nn.EdgeGather</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.EdgeToNodeSum.html">phlower.nn.EdgeToNodeSum</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.EnEquivariantMLP.html">phlower.nn.EnEquivariantMLP</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.EnEquivariantTCN.html">phlower.nn.EnEquivariantTCN</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.Einsum.html">phlower.nn.Einsum</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.FixedNorm.html">phlower.nn.FixedNorm</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.GCN.html">phlower.nn.GCN</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.GraphLaplacian.html">phlower.nn.GraphLaplacian</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.Identity.html">phlower.nn.Identity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.IsoGCN.html">phlower.nn.IsoGCN</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.LayerNorm.html">phlower.nn.LayerNorm</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.LayerScaler.html">phlower.nn.LayerScaler</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.MLP.html">phlower.nn.MLP</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.MeanConstrainedSigmoid.html">phlower.nn.MeanConstrainedSigmoid</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.NaNToNum.html">phlower.nn.NaNToNum</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.NodalExpand.html">phlower.nn.NodalExpand</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.PInvMLP.html">phlower.nn.PInvMLP</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.Pooling.html">phlower.nn.Pooling</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.Proportional.html">phlower.nn.Proportional</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.Rearrange.html">phlower.nn.Rearrange</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.Reducer.html">phlower.nn.Reducer</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.Residual.html">phlower.nn.Residual</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.RotaryPhases.html">phlower.nn.RotaryPhases</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.Share.html">phlower.nn.Share</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.SimilarityEquivariantMLP.html">phlower.nn.SimilarityEquivariantMLP</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.SineCosineFeatures.html">phlower.nn.SineCosineFeatures</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.Slip.html">phlower.nn.Slip</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.SPMM.html">phlower.nn.SPMM</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.TCN.html">phlower.nn.TCN</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.TimeSeriesToFeatures.html">phlower.nn.TimeSeriesToFeatures</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.TransolverAttention.html">phlower.nn.TransolverAttention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.VertexConcatenate.html">phlower.nn.VertexConcatenate</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../../reference/presets.html">Preset group</a><input aria-label="Toggle navigation of Preset group" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.IdentityPresetGroupModule.html">phlower.nn.IdentityPresetGroupModule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.nn.InterpolatorPresetGroupModule.html">phlower.nn.InterpolatorPresetGroupModule</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../reference/tensors.html">PhlowerTensor</a></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../../reference/services.html">service</a><input aria-label="Toggle navigation of service" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.services.trainer.PhlowerTrainer.html">phlower.services.trainer.PhlowerTrainer</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.services.preprocessing.PhlowerScalingService.html">phlower.services.preprocessing.PhlowerScalingService</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.services.predictor.PhlowerPredictor.html">phlower.services.predictor.PhlowerPredictor</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../../reference/settings.html">settings</a><input aria-label="Toggle navigation of settings" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/module_configuration.html">Module configuration</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.settings.PhlowerSetting.html">phlower.settings.PhlowerSetting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.settings.PhlowerTrainerSetting.html">phlower.settings.PhlowerTrainerSetting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.settings.NoiseSetting.html">phlower.settings.NoiseSetting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.settings.PhlowerPredictorSetting.html">phlower.settings.PhlowerPredictorSetting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.settings.RolloutSetting.html">phlower.settings.RolloutSetting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.settings.RolloutVariableSetting.html">phlower.settings.RolloutVariableSetting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.settings.PhlowerModelSetting.html">phlower.settings.PhlowerModelSetting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.settings.GroupModuleSetting.html">phlower.settings.GroupModuleSetting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.settings.ModuleSetting.html">phlower.settings.ModuleSetting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.settings.PhlowerScalingSetting.html">phlower.settings.PhlowerScalingSetting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.settings.ScalerInputParameters.html">phlower.settings.ScalerInputParameters</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/generated/phlower.settings.ScalerResolvedParameter.html">phlower.settings.ScalerResolvedParameter</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+</div>
+</div>
+
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="../../_sources/user_guide/advanced/iterative_solvers.rst.txt" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div>
+<div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="iterative-solvers">
+<span id="id1"></span><h1>Iterative Solvers<a class="headerlink" href="#iterative-solvers" title="Link to this heading">¶</a></h1>
+<section id="overview">
+<h2>Overview<a class="headerlink" href="#overview" title="Link to this heading">¶</a></h2>
+<p>An iterative solver repeatedly evaluates a group to update selected tensors.
+It runs inside the model’s forward calculation, rather than updating model
+weights like a training optimizer. Solver iterations are also separate from
+advancing physical time steps.</p>
+</section>
+<section id="usage">
+<h2>Usage<a class="headerlink" href="#usage" title="Link to this heading">¶</a></h2>
+<section id="minimal-example">
+<h3>Minimal Example<a class="headerlink" href="#minimal-example" title="Link to this heading">¶</a></h3>
+<p>Set <code class="docutils literal notranslate"><span class="pre">solver_type</span></code> and <code class="docutils literal notranslate"><span class="pre">solver_parameters</span></code> on a group. Every name in
+<code class="docutils literal notranslate"><span class="pre">update_keys</span></code> must appear in both the group’s inputs and outputs.</p>
+<p>This group performs the fixed-point iteration <code class="docutils literal notranslate"><span class="pre">u_next</span> <span class="pre">=</span> <span class="pre">0.5</span> <span class="pre">*</span> <span class="pre">u</span></code>. Starting
+from a nonzero input, repeated updates approach zero:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">nn_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">GROUP</span>
+<span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">fixed_point</span>
+<span class="nt">inputs</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u</span>
+<span class="w">    </span><span class="nt">n_last_dim</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="nt">outputs</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u</span>
+<span class="w">    </span><span class="nt">n_last_dim</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="nt">solver_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">simple</span>
+<span class="nt">solver_parameters</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">update_keys</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">u</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">convergence_threshold</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.000001</span>
+<span class="w">  </span><span class="nt">max_iterations</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
+<span class="nt">modules</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">nn_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Identity</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">update</span>
+<span class="w">    </span><span class="nt">input_keys</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">u</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">output_key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">u</span>
+<span class="w">    </span><span class="nt">coeff</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.5</span>
+</pre></div>
+</div>
+<p>Here, <code class="docutils literal notranslate"><span class="pre">Identity</span></code> passes the input through and <code class="docutils literal notranslate"><span class="pre">coeff</span></code> scales its output.
+The group computes each candidate value; the solver feeds that value back as
+the next <code class="docutils literal notranslate"><span class="pre">u</span></code>. Supply the initial <code class="docutils literal notranslate"><span class="pre">u</span></code> when calling the group. For constructing
+and running groups from settings, see <a class="reference internal" href="../models.html"><span class="doc">Models</span></a>.</p>
+</section>
+<section id="choosing-a-solver">
+<h3>Choosing a Solver<a class="headerlink" href="#choosing-a-solver" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 25.0%" />
+<col style="width: 75.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">solver_type</span></code></p></th>
+<th class="head"><p>Method</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">none</span></code></p></td>
+<td><p>Evaluates the group once; this is the default.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">simple</span></code></p></td>
+<td><p>Fixed-point iteration using the group’s output directly.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bb</span></code></p></td>
+<td><p>Barzilai-Borwein updates.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">broyden</span></code></p></td>
+<td><p>Limited-memory Broyden updates.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cg</span></code> / <code class="docutils literal notranslate"><span class="pre">bicgstab</span></code></p></td>
+<td><p>Conjugate gradient / BiCGStab methods for linear systems.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>These methods require different problem formulations and settings. Changing
+<code class="docutils literal notranslate"><span class="pre">solver_type</span></code> alone does not make the example suitable for every solver.
+In particular, <code class="docutils literal notranslate"><span class="pre">operator_keys</span></code> and <code class="docutils literal notranslate"><span class="pre">is_steady_problem</span></code> affect the residual
+formulation used by residual-based methods.</p>
+</section>
+</section>
+<section id="problem-formulation-and-notation">
+<h2>Problem Formulation and Notation<a class="headerlink" href="#problem-formulation-and-notation" title="Link to this heading">¶</a></h2>
+<p>The following notation describes one invocation of a group solver:</p>
+<ul class="simple">
+<li><p><span class="math notranslate nohighlight">\(k\)</span> is the solver iteration index, not a physical time index.</p></li>
+<li><p><span class="math notranslate nohighlight">\(u_k\)</span> denotes the tensors selected by <code class="docutils literal notranslate"><span class="pre">update_keys</span></code>.</p></li>
+<li><p><span class="math notranslate nohighlight">\(u_{\mathrm{init}}\)</span> denotes their initial values, held fixed during
+this invocation.</p></li>
+<li><p><span class="math notranslate nohighlight">\(G(u_k)\)</span> denotes one evaluation of the group’s modules with the
+current values. Other inputs and field data are omitted from the notation.</p></li>
+<li><p><span class="math notranslate nohighlight">\(G_U(u_k)\)</span> denotes the group outputs selected by <code class="docutils literal notranslate"><span class="pre">update_keys</span></code>.</p></li>
+<li><p><span class="math notranslate nohighlight">\(G_O(u_k)\)</span> denotes the group outputs selected by <code class="docutils literal notranslate"><span class="pre">operator_keys</span></code>.</p></li>
+<li><p><span class="math notranslate nohighlight">\(F(u_k)\)</span> denotes the operator value constructed from the group outputs.</p></li>
+<li><p><span class="math notranslate nohighlight">\(R(u_k)\)</span> denotes the residual value constructed from the operator and updated tensors.</p></li>
+</ul>
+<p>For residual-based methods, Phlower first constructs an operator value
+<span class="math notranslate nohighlight">\(F(u_k)\)</span>:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\begin{split}F(u_k) =
+\begin{cases}
+  G_O(u_k), &amp; \text{if operator\_keys is nonempty}, \\
+  G_U(u_k) - u_k, &amp; \text{otherwise}.
+\end{cases}\end{split}\]</div>
+</div>
+<p>The group’s residual function is then defined as:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\begin{split}R(u_k) =
+\begin{cases}
+  -F(u_k), &amp; \text{if is\_steady\_problem is true}, \\
+  u_k - u_{\mathrm{init}} - F(u_k), &amp; \text{otherwise}.
+\end{cases}\end{split}\]</div>
+</div>
+<p>With <code class="docutils literal notranslate"><span class="pre">is_steady_problem:</span> <span class="pre">false</span></code>, solving <span class="math notranslate nohighlight">\(R(u)=0\)</span> means finding
+<span class="math notranslate nohighlight">\(u=u_{\mathrm{init}}+F(u)\)</span>, where the initial state remains fixed
+throughout the iterations.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">is_steady_problem:</span> <span class="pre">true</span></code>, it means finding <span class="math notranslate nohighlight">\(F(u)=0\)</span>.</p>
+</section>
+<section id="solver-details">
+<h2>Solver Details<a class="headerlink" href="#solver-details" title="Link to this heading">¶</a></h2>
+<section id="simple-iteration-simple">
+<h3>Simple Iteration (simple)<a class="headerlink" href="#simple-iteration-simple" title="Link to this heading">¶</a></h3>
+<section id="iteration-scheme">
+<h4>Iteration Scheme<a class="headerlink" href="#iteration-scheme" title="Link to this heading">¶</a></h4>
+<p>Simple iteration seeks a fixed point of the update function:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[u_{k+1} = G_U(u_k)\]</div>
+</div>
+</section>
+<section id="configuration">
+<h4>Configuration<a class="headerlink" href="#configuration" title="Link to this heading">¶</a></h4>
+<p>Set <code class="docutils literal notranslate"><span class="pre">solver_type:</span> <span class="pre">simple</span></code> on the group and specify the following under
+<code class="docutils literal notranslate"><span class="pre">solver_parameters</span></code>:</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 15.0%" />
+<col style="width: 55.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">update_keys</span></code></p></td>
+<td><p>Required</p></td>
+<td><p>Nonempty list of tensors to update and check for convergence.
+Each key must appear in both the group’s inputs and outputs.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">convergence_threshold</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">100</span></code></p></td>
+<td><p>Positive threshold for the relative change between successive values.
+Set it explicitly to the required convergence tolerance.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_iterations</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">100</span></code></p></td>
+<td><p>Positive integer limiting the number of group evaluations.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For example:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">solver_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">simple</span>
+<span class="nt">solver_parameters</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">update_keys</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">u</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">convergence_threshold</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.000001</span>
+<span class="w">  </span><span class="nt">max_iterations</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
+</pre></div>
+</div>
+<p>Only tensors in <code class="docutils literal notranslate"><span class="pre">update_keys</span></code> are replaced between iterations; other inputs
+retain their initial values.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p><code class="docutils literal notranslate"><span class="pre">target_keys</span></code> is a deprecated alias for <code class="docutils literal notranslate"><span class="pre">update_keys</span></code>. Use
+<code class="docutils literal notranslate"><span class="pre">update_keys</span></code> in new configurations; do not specify both.</p>
+</div>
+</section>
+<section id="convergence">
+<h4>Convergence<a class="headerlink" href="#convergence" title="Link to this heading">¶</a></h4>
+<p>For each tensor selected by <code class="docutils literal notranslate"><span class="pre">update_keys</span></code>, the solver computes:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[c_k = \frac{\lVert u_{k+1} - u_k \rVert_2}
+           {\lVert u_k \rVert_2 + 10^{-8}}.\]</div>
+</div>
+<p>The norm is taken over the whole tensor. Convergence is declared only when
+all updated tensors satisfy <code class="docutils literal notranslate"><span class="pre">c_k</span> <span class="pre">&lt;</span> <span class="pre">convergence_threshold</span></code>. The new values
+are retained before the solver stops.</p>
+<ul class="simple">
+<li><p>At <code class="docutils literal notranslate"><span class="pre">max_iterations</span></code>, the solver returns the last updated values even if
+convergence was not reached.</p></li>
+</ul>
+</section>
+<section id="precautions">
+<h4>Precautions<a class="headerlink" href="#precautions" title="Link to this heading">¶</a></h4>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">simple</span></code> has no separate divergence threshold or early stopping rule
+for divergence.</p></li>
+<li><p>Near zero, the <code class="docutils literal notranslate"><span class="pre">1e-8</span></code> term in the denominator affects the stopping criterion.</p></li>
+<li><p>The default threshold is <code class="docutils literal notranslate"><span class="pre">100</span></code> and can accept a large relative change.
+Set a smaller threshold explicitly when tighter convergence is required.</p></li>
+</ul>
+</section>
+</section>
+<section id="barzilai-borwein-bb">
+<h3>Barzilai-Borwein (bb)<a class="headerlink" href="#barzilai-borwein-bb" title="Link to this heading">¶</a></h3>
+<section id="id2">
+<h4>Iteration Scheme<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h4>
+<p>The Barzilai-Borwein method <a class="reference internal" href="#bb1988" id="id3"><span>[BB1988]</span></a> seeks a zero of the residual defined
+above, using recent changes in the iterate and residual to choose a step size:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\begin{split}r_k &amp;= R(u_k), \\
+u_{k+1} &amp;= u_k - \alpha_k r_k, \\
+s_{k-1} &amp;= u_k - u_{k-1}, \\
+y_{k-1} &amp;= r_k - r_{k-1}.\end{split}\]</div>
+</div>
+<p>The two step-size formulas are:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\begin{split}\alpha_k =
+\begin{cases}
+  \dfrac{\langle s_{k-1}, y_{k-1}\rangle}
+        {\langle y_{k-1}, y_{k-1}\rangle}, &amp; \text{short}, \\
+  \dfrac{\langle s_{k-1}, s_{k-1}\rangle}
+        {\langle s_{k-1}, y_{k-1}\rangle}, &amp; \text{long}.
+\end{cases}\end{split}\]</div>
+</div>
+<p>By default, inner products sum over all its entries. With <code class="docutils literal notranslate"><span class="pre">alpha_component_wise:</span> <span class="pre">true</span></code>,
+they sum over all axes except the final feature axis <code class="docutils literal notranslate"><span class="pre">f</span></code>, giving one step size per feature.</p>
+<p>The first update uses <span class="math notranslate nohighlight">\(\alpha_0=1\)</span>. Later updates also fall back to
+<span class="math notranslate nohighlight">\(\alpha_k=1\)</span> when the denominator is below <code class="docutils literal notranslate"><span class="pre">1e-8</span></code> (in absolute value
+for <code class="docutils literal notranslate"><span class="pre">long</span></code>). If any feature triggers this condition, the fallback applies
+to the whole updated tensor.</p>
+</section>
+<section id="id4">
+<h4>Configuration<a class="headerlink" href="#id4" title="Link to this heading">¶</a></h4>
+<p>Set <code class="docutils literal notranslate"><span class="pre">solver_type:</span> <span class="pre">bb</span></code> on the group. <code class="docutils literal notranslate"><span class="pre">is_steady_problem</span></code> is a group setting;
+the remaining options below belong under <code class="docutils literal notranslate"><span class="pre">solver_parameters</span></code>.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 15.0%" />
+<col style="width: 55.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">update_keys</span></code></p></td>
+<td><p>Required</p></td>
+<td><p>Nonempty list of tensors to update, present in the group’s inputs
+and outputs.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">operator_keys</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[]</span></code></p></td>
+<td><p>Selects operator outputs. An empty list uses
+<span class="math notranslate nohighlight">\(F(u)=G_U(u)-u\)</span>. Residual keys must match <code class="docutils literal notranslate"><span class="pre">update_keys</span></code>
+for the per-tensor BB updates.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bb_type</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">short</span></code></p></td>
+<td><p>Chooses the <code class="docutils literal notranslate"><span class="pre">short</span></code> or <code class="docutils literal notranslate"><span class="pre">long</span></code> step-size formula.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">alpha_component_wise</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p>Computes a separate step size per final-axis feature when enabled.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">convergence_threshold</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0.01</span></code></p></td>
+<td><p>Positive threshold for the absolute residual norm of each tensor.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">divergence_threshold</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">100</span></code></p></td>
+<td><p>Residual-norm threshold for divergence; must exceed the convergence
+threshold.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_iterations</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">100</span></code></p></td>
+<td><p>Iteration limit. The BB runtime requires a value greater than one.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">exit_before_update_when_diverged</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p>Returns the current iterate instead of the next candidate on divergence.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">skip_last_update</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p>Compatibility option that returns the current iterate on any stopping
+condition. Keep <code class="docutils literal notranslate"><span class="pre">false</span></code> for new configurations.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For a group returning an operator value under <code class="docutils literal notranslate"><span class="pre">u</span></code>, the following fragment
+configures the steady equation <span class="math notranslate nohighlight">\(F(u)=0\)</span>:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">solver_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bb</span>
+<span class="nt">is_steady_problem</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="nt">solver_parameters</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">update_keys</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">u</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">operator_keys</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">u</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">bb_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">short</span>
+<span class="w">  </span><span class="nt">alpha_component_wise</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="w">  </span><span class="nt">convergence_threshold</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.000001</span>
+<span class="w">  </span><span class="nt">divergence_threshold</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
+<span class="w">  </span><span class="nt">max_iterations</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
+</pre></div>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<ul class="simple">
+<li><p>Without <code class="docutils literal notranslate"><span class="pre">operator_keys</span></code>, the group output is interpreted as an updated value from
+which the operator increment is calculated.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">target_keys</span></code> is deprecated. It sets both <code class="docutils literal notranslate"><span class="pre">update_keys</span></code> and
+<code class="docutils literal notranslate"><span class="pre">operator_keys</span></code>; use those fields explicitly in new configurations.</p></li>
+<li><p>When loading settings for versions earlier than <code class="docutils literal notranslate"><span class="pre">0.4.0.dev1</span></code>, compatibility
+handling forces <code class="docutils literal notranslate"><span class="pre">skip_last_update:</span> <span class="pre">true</span></code>. A missing top-level <code class="docutils literal notranslate"><span class="pre">version</span></code>
+is treated as <code class="docutils literal notranslate"><span class="pre">0.0.0</span></code> by <code class="docutils literal notranslate"><span class="pre">PhlowerSetting.read_yaml()</span></code>.</p></li>
+</ul>
+</div>
+</section>
+<section id="id5">
+<h4>Convergence<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h4>
+<p>Before each update, the solver measures <span class="math notranslate nohighlight">\(\lVert R(u_k)\rVert_2\)</span> over the
+whole tensor for every updated key. These are absolute norms, not normalized
+by the initial residual or tensor size.</p>
+<ul class="simple">
+<li><p>Convergence requires every residual norm to be strictly below
+<code class="docutils literal notranslate"><span class="pre">convergence_threshold</span></code>.</p></li>
+<li><p>Divergence is detected when every residual norm is strictly above
+<code class="docutils literal notranslate"><span class="pre">divergence_threshold</span></code>. With multiple updated tensors, one large residual
+alone does not trigger this check. Divergence produces a warning.</p></li>
+<li><p>The iteration limit also stops the solver.</p></li>
+<li><p>By default, the returned value includes one more BB update after the
+stopping criterion is evaluated. Its residual is not rechecked. Use
+<code class="docutils literal notranslate"><span class="pre">exit_before_update_when_diverged</span></code> to omit that update on divergence.</p></li>
+</ul>
+</section>
+<section id="id6">
+<h4>Precautions<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h4>
+<ul class="simple">
+<li><p>The step-size denominator fallback depends on the numerical scale.
+Check its behavior for the data and problem formulation.</p></li>
+</ul>
+</section>
+</section>
+<section id="limited-memory-broyden-broyden">
+<h3>Limited-Memory Broyden (broyden)<a class="headerlink" href="#limited-memory-broyden-broyden" title="Link to this heading">¶</a></h3>
+<section id="id7">
+<h4>Iteration Scheme<a class="headerlink" href="#id7" title="Link to this heading">¶</a></h4>
+<p><code class="docutils literal notranslate"><span class="pre">Limited-Memory</span> <span class="pre">Broyden</span></code> method <a class="reference internal" href="#broyden1965" id="id8"><span>[Broyden1965]</span></a> seeks a zero of <span class="math notranslate nohighlight">\(R(u)\)</span> using an approximation <span class="math notranslate nohighlight">\(H_k\)</span> to the
+inverse residual Jacobian. The update is:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\begin{split}r_k &amp;= R(u_k), \\
+u_{k+1} &amp;= u_k - H_k r_k.\end{split}\]</div>
+</div>
+<p>Phlower uses a limited-memory form of the good Broyden inverse update. For
+iterate and residual differences
+<span class="math notranslate nohighlight">\(s_{k-1}=u_k-u_{k-1}\)</span> and <span class="math notranslate nohighlight">\(y_{k-1}=r_k-r_{k-1}\)</span>, each accepted pair updates
+an inverse approximation as:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[H_k = H_{k-1}
++ \frac{(s_{k-1}-H_{k-1}y_{k-1})s_{k-1}^{\mathsf{T}}H_{k-1}}
+       {s_{k-1}^{\mathsf{T}}H_{k-1}y_{k-1}}.\]</div>
+</div>
+<p>The transpose products denote inner products over all entries of a tensor.
+Phlower applies this formula through tensor operations without constructing
+a dense Jacobian or inverse matrix.</p>
+<p>For each updated key, the solver retains at most <code class="docutils literal notranslate"><span class="pre">memory_length</span></code> accepted
+<span class="math notranslate nohighlight">\((s,y)\)</span> pairs. It rebuilds the inverse approximation from <span class="math notranslate nohighlight">\(H=I\)</span>
+using retained pairs in oldest-first order. The oldest pair is discarded when
+an accepted new pair exceeds the limit. Thus, the first update is
+<span class="math notranslate nohighlight">\(u_1=u_0-R(u_0)\)</span>.</p>
+<p>A pair is skipped if its denominator satisfies:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[|s^{\mathsf{T}}Hy| \leq 10^{-8}\lVert s\rVert_2\lVert Hy\rVert_2.\]</div>
+</div>
+<p>This check is performed when inserting a pair and again when rebuilding the
+approximation. Histories are independent for each updated key and start empty
+on every solver invocation.</p>
+</section>
+<section id="id9">
+<h4>Configuration<a class="headerlink" href="#id9" title="Link to this heading">¶</a></h4>
+<p>Set <code class="docutils literal notranslate"><span class="pre">solver_type:</span> <span class="pre">broyden</span></code> on the group. Configure the following under
+<code class="docutils literal notranslate"><span class="pre">solver_parameters</span></code>:</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 15.0%" />
+<col style="width: 55.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">update_keys</span></code></p></td>
+<td><p>Required</p></td>
+<td><p>Nonempty list of updated tensors, present in the group’s inputs
+and outputs.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">operator_keys</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[]</span></code></p></td>
+<td><p>Selects operator outputs. If empty, uses <span class="math notranslate nohighlight">\(F(u)=G_U(u)-u\)</span>.
+Residual keys must match <code class="docutils literal notranslate"><span class="pre">update_keys</span></code> for the per-tensor updates.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">memory_length</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">10</span></code></p></td>
+<td><p>Positive integer limiting the retained difference pairs per updated key.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">convergence_threshold</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0.01</span></code></p></td>
+<td><p>Positive threshold for each tensor’s absolute residual norm.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">divergence_threshold</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">100</span></code></p></td>
+<td><p>Residual-norm threshold for divergence; must exceed the convergence
+threshold.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">max_iterations</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">100</span></code></p></td>
+<td><p>Positive integer limiting the number of iterations.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">exit_before_update_when_diverged</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p>Returns the current iterate instead of the next candidate on divergence.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For a group returning an operator value under <code class="docutils literal notranslate"><span class="pre">u</span></code>, this fragment configures
+Broyden for the steady equation <span class="math notranslate nohighlight">\(F(u)=0\)</span>:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">solver_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">broyden</span>
+<span class="nt">is_steady_problem</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="nt">solver_parameters</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">update_keys</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">u</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">operator_keys</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">u</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">memory_length</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10</span>
+<span class="w">  </span><span class="nt">convergence_threshold</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.000001</span>
+<span class="w">  </span><span class="nt">divergence_threshold</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
+<span class="w">  </span><span class="nt">max_iterations</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
+</pre></div>
+</div>
+</section>
+<section id="id10">
+<h4>Convergence<a class="headerlink" href="#id10" title="Link to this heading">¶</a></h4>
+<p>Before each update, the solver measures <span class="math notranslate nohighlight">\(\lVert R(u_k)\rVert_2\)</span> over the
+whole tensor for every updated key. These norms are absolute, not normalized
+by the initial residual or tensor size.</p>
+<ul class="simple">
+<li><p>Convergence requires every residual norm to be strictly below
+<code class="docutils literal notranslate"><span class="pre">convergence_threshold</span></code>.</p></li>
+<li><p>Divergence is detected when every residual norm is strictly above
+<code class="docutils literal notranslate"><span class="pre">divergence_threshold</span></code> and produces a warning. One large residual alone
+does not trigger this check when multiple tensors are updated.</p></li>
+<li><p>Reaching <code class="docutils literal notranslate"><span class="pre">max_iterations</span></code> also stops the solver.</p></li>
+</ul>
+</section>
+<section id="id11">
+<h4>Precautions<a class="headerlink" href="#id11" title="Link to this heading">¶</a></h4>
+<ul class="simple">
+<li><p>Nonfinite initial updated values, residuals, residual norms, or adopted
+updates raise <code class="docutils literal notranslate"><span class="pre">FloatingPointError</span></code>. This includes a nonfinite final update
+that would otherwise be returned.</p></li>
+<li><p>Increasing <code class="docutils literal notranslate"><span class="pre">memory_length</span></code> retains more history and
+increases storage and computation, without guaranteeing faster convergence.</p></li>
+</ul>
+</section>
+</section>
+<section id="conjugate-gradient-cg">
+<h3>Conjugate Gradient (cg)<a class="headerlink" href="#conjugate-gradient-cg" title="Link to this heading">¶</a></h3>
+<section id="id12">
+<h4>Iteration Scheme<a class="headerlink" href="#id12" title="Link to this heading">¶</a></h4>
+<p>CG method <a class="reference internal" href="#cg1952" id="id13"><span>[CG1952]</span></a> solves a linear system <span class="math notranslate nohighlight">\(Ax=b\)</span>. Use it when the operator is symmetric
+positive definite on the unconstrained degrees of freedom.
+In Phlower, <span class="math notranslate nohighlight">\(Ax_k\)</span> corresponds to the group’s residual value <span class="math notranslate nohighlight">\(R(x_k)\)</span>.
+Therefore, the linear system solved by CG is <span class="math notranslate nohighlight">\(R(x)=b\)</span>.</p>
+<p>The following equations describe the preconditioned CG updates.
+See the notation table below for meanings of the symbols used.</p>
+<p>Starting from <span class="math notranslate nohighlight">\(x_0\)</span>, initialize <span class="math notranslate nohighlight">\(r_0=b-Ax_0\)</span>,
+<span class="math notranslate nohighlight">\(z_0=M^{-1}r_0\)</span>, <span class="math notranslate nohighlight">\(p_0=z_0\)</span>, and
+<span class="math notranslate nohighlight">\(\rho_0=\langle r_0,z_0\rangle\)</span>.</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\begin{split}a_k &amp;= Ap_k, \\
+\alpha_k &amp;= \frac{\rho_k}{\langle p_k,a_k\rangle}, \\
+x_{k+1} &amp;= x_k+\alpha_k p_k, \\
+r_{k+1} &amp;= r_k-\alpha_k a_k, \\
+z_{k+1} &amp;= M^{-1}r_{k+1}, \\
+\rho_{k+1} &amp;= \langle r_{k+1},z_{k+1}\rangle, \\
+p_{k+1} &amp;= z_{k+1}+\frac{\rho_{k+1}}{\rho_k}p_k.\end{split}\]</div>
+</div>
+<p>The equations describe the updated unknowns on the unconstrained degrees
+of freedom; tensor collections and Dirichlet boundary handling are omitted.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 35.0%" />
+<col style="width: 65.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Symbol</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><span class="math notranslate nohighlight">\(x_k\)</span></p></td>
+<td><p>Current iterate.</p></td>
+</tr>
+<tr class="row-odd"><td><p><span class="math notranslate nohighlight">\(r_k\)</span></p></td>
+<td><p>Linear-system residual <span class="math notranslate nohighlight">\(b-Ax_k\)</span>.</p></td>
+</tr>
+<tr class="row-even"><td><p><span class="math notranslate nohighlight">\(M\)</span></p></td>
+<td><p>Preconditioning matrix; <span class="math notranslate nohighlight">\(M=I\)</span> without preconditioning.</p></td>
+</tr>
+<tr class="row-odd"><td><p><span class="math notranslate nohighlight">\(z_k\)</span></p></td>
+<td><p>Preconditioned residual <span class="math notranslate nohighlight">\(M^{-1}r_k\)</span>.</p></td>
+</tr>
+<tr class="row-even"><td><p><span class="math notranslate nohighlight">\(p_k\)</span></p></td>
+<td><p>Search direction.</p></td>
+</tr>
+<tr class="row-odd"><td><p><span class="math notranslate nohighlight">\(a_k=Ap_k\)</span></p></td>
+<td><p>Operator applied to the search direction. In phlower, this corresponds to the group’s residual <span class="math notranslate nohighlight">\(R(p_k)\)</span>.</p></td>
+</tr>
+<tr class="row-even"><td><p><span class="math notranslate nohighlight">\(\rho_k=\langle r_k,z_k\rangle\)</span></p></td>
+<td><p>Inner product (<code class="docutils literal notranslate"><span class="pre">norm_rz</span></code>; <code class="docutils literal notranslate"><span class="pre">norm_rz_new</span></code> for the next iterate).</p></td>
+</tr>
+<tr class="row-odd"><td><p><span class="math notranslate nohighlight">\(\alpha_k\)</span></p></td>
+<td><p>Step size.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="id14">
+<h4>Configuration<a class="headerlink" href="#id14" title="Link to this heading">¶</a></h4>
+<p>Set <code class="docutils literal notranslate"><span class="pre">solver_type:</span> <span class="pre">cg</span></code> on the group and configure the following under
+<code class="docutils literal notranslate"><span class="pre">solver_parameters</span></code>:</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 15.0%" />
+<col style="width: 55.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">update_keys</span></code></p></td>
+<td><p>Required</p></td>
+<td><p>Nonempty list of unknown tensors, present in the group’s inputs
+and outputs. Their input values provide the initial guesses.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">operator_keys</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[]</span></code></p></td>
+<td><p>Selects operator outputs for the common residual construction.
+The resulting operator keys must match <code class="docutils literal notranslate"><span class="pre">update_keys</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dict_variable_to_right</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{}</span></code></p></td>
+<td><p>Maps each variable to its right-hand-side input key. An omitted unknown
+uses a zero right-hand side.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dict_variable_to_dirichlet</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{}</span></code></p></td>
+<td><p>Maps each variable to boundary-value input keys. Without an entry, boundary
+conditions must already be handled by the operator.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">convergence_threshold</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0.01</span></code></p></td>
+<td><p>Positive threshold for the relative preconditioned residual criterion
+defined below.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">divergence_threshold</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">100</span></code></p></td>
+<td><p>Upper threshold for that criterion; must exceed the convergence
+threshold.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_iterations</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">100</span></code></p></td>
+<td><p>Iteration limit. The CG runtime requires a value greater than one.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">precondition_type</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">none</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">none</span></code> or <code class="docutils literal notranslate"><span class="pre">random_jacobi</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">precondition_parameters</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{}</span></code></p></td>
+<td><p>For <code class="docutils literal notranslate"><span class="pre">random_jacobi</span></code>, <code class="docutils literal notranslate"><span class="pre">num_of_trials</span></code> controls the number of random
+probes used to estimate the diagonal; its default is <code class="docutils literal notranslate"><span class="pre">1</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">exact_backward_flag</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
+<td><p>Differentiates through the executed iterations. With <code class="docutils literal notranslate"><span class="pre">false</span></code>, computes
+gradients using the adjoint method.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">log_level</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">warning</span></code></p></td>
+<td><p>Logging level for nonconvergence: <code class="docutils literal notranslate"><span class="pre">warning</span></code>, <code class="docutils literal notranslate"><span class="pre">info</span></code>, or <code class="docutils literal notranslate"><span class="pre">debug</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">inputs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">phi</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">dirichlet</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">source</span><span class="p p-Indicator">]</span>
+<span class="nt">solver_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cg</span>
+<span class="nt">is_steady_problem</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="nt">solver_parameters</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">max_iterations</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1000</span>
+<span class="w">    </span><span class="nt">convergence_threshold</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.0e-8</span>
+<span class="w">    </span><span class="nt">divergence_threshold</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.0e5</span>
+<span class="w">    </span><span class="nt">update_keys</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">phi</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">operator_keys</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">phi</span><span class="p p-Indicator">]</span>
+
+<span class="w">    </span><span class="nt">dict_variable_to_dirichlet</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">phi</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dirichlet</span>
+<span class="w">    </span><span class="nt">dict_variable_to_right</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">phi</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">source</span>
+<span class="w">    </span><span class="nt">log_level</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">warning</span>
+<span class="w">    </span><span class="nt">exact_backward_flag</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</pre></div>
+</div>
+</section>
+<section id="id15">
+<h4>Convergence<a class="headerlink" href="#id15" title="Link to this heading">¶</a></h4>
+<p>For each updated tensor, the stopping criterion after an update is:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[c_{k+1} =
+\frac{|\langle r_{k+1},M^{-1}r_{k+1}\rangle|}
+     {|\langle r_0,M^{-1}r_0\rangle|}.\]</div>
+</div>
+<p>Without preconditioning, this is the squared relative residual norm,
+<span class="math notranslate nohighlight">\(\lVert r_{k+1}\rVert_2^2/\lVert r_0\rVert_2^2\)</span>. For example, a threshold
+of <code class="docutils literal notranslate"><span class="pre">0.01</span></code> corresponds to a relative residual norm below <code class="docutils literal notranslate"><span class="pre">0.1</span></code>.</p>
+<ul class="simple">
+<li><p>Convergence requires every criterion to be strictly below
+<code class="docutils literal notranslate"><span class="pre">convergence_threshold</span></code>. Divergence is detected when every criterion is
+strictly above <code class="docutils literal notranslate"><span class="pre">divergence_threshold</span></code>.</p></li>
+<li><p>Before iterating, the implementation checks the initial absolute quantity
+<span class="math notranslate nohighlight">\(|\langle r_0,M^{-1}r_0\rangle|\)</span> against an internal <code class="docutils literal notranslate"><span class="pre">1e-16</span></code> cutoff.
+Iteration is skipped unless every updated tensor meets or exceeds it.
+This cutoff is not a YAML setting.</p></li>
+<li><p>Divergence or reaching <code class="docutils literal notranslate"><span class="pre">max_iterations</span></code> returns the current iterate and
+logs nonconvergence.</p></li>
+</ul>
+</section>
+<section id="id16">
+<h4>Precautions<a class="headerlink" href="#id16" title="Link to this heading">¶</a></h4>
+<ul class="simple">
+<li><p>Symmetry, positive definiteness, and linearity are not automatically
+validated. Do not use CG for a general nonlinear or nonsymmetric operator.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">exact_backward_flag:</span> <span class="pre">false</span></code>, the backward pass solves an adjoint system
+using the same operator, relying on <span class="math notranslate nohighlight">\(A^{\mathsf{T}}=A\)</span>.</p></li>
+</ul>
+</section>
+</section>
+<section id="bicgstab-bicgstab">
+<h3>BiCGStab (bicgstab)<a class="headerlink" href="#bicgstab-bicgstab" title="Link to this heading">¶</a></h3>
+<section id="id17">
+<h4>Iteration Scheme<a class="headerlink" href="#id17" title="Link to this heading">¶</a></h4>
+<p>BiCGStab <a class="reference internal" href="#bicgstab1992" id="id18"><span>[BiCGStab1992]</span></a> solves a linear system <span class="math notranslate nohighlight">\(Ax=b\)</span> and can handle nonsymmetric
+operators. As with CG, Phlower evaluates <span class="math notranslate nohighlight">\(Ax\)</span> through the group’s
+residual value <span class="math notranslate nohighlight">\(R(x)\)</span>. This function must be a homogeneous linear map.</p>
+<p>Let <span class="math notranslate nohighlight">\(r_k=b-Ax_k\)</span> and fix the shadow residual
+<span class="math notranslate nohighlight">\(\widetilde r=r_0\)</span> (<code class="docutils literal notranslate"><span class="pre">r0</span></code> in the implementation), held fixed throughout
+the iterations. With right preconditioner <span class="math notranslate nohighlight">\(M\)</span>, the first search
+direction is <span class="math notranslate nohighlight">\(p_0=r_0\)</span>. Subsequent directions use:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\begin{split}\rho_k &amp;= \langle r_k,\widetilde r\rangle, \\
+\beta_k &amp;= \frac{\rho_k}{\rho_{k-1}}
+             \frac{\alpha_{k-1}}{\omega_{k-1}}, \\
+p_k &amp;= r_k+\beta_k(p_{k-1}-\omega_{k-1}v_{k-1})
+\quad (k\geq 1).\end{split}\]</div>
+</div>
+<p>For each iteration, including <span class="math notranslate nohighlight">\(k=0\)</span>, compute <span class="math notranslate nohighlight">\(\rho_k\)</span> and apply:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[\begin{split}\widehat p_k &amp;= M^{-1}p_k, \\
+v_k &amp;= A\widehat p_k, \\
+\alpha_k &amp;= \frac{\rho_k}{\langle\widetilde r,v_k\rangle}, \\
+s_k &amp;= r_k-\alpha_k v_k, \\
+\widehat s_k &amp;= M^{-1}s_k, \\
+t_k &amp;= A\widehat s_k, \\
+\omega_k &amp;= \frac{\langle t_k,s_k\rangle}{\langle t_k,t_k\rangle}, \\
+x_{k+1} &amp;= x_k+\alpha_k\widehat p_k+\omega_k\widehat s_k, \\
+r_{k+1} &amp;= s_k-\omega_k t_k.\end{split}\]</div>
+</div>
+</section>
+<section id="id19">
+<h4>Configuration<a class="headerlink" href="#id19" title="Link to this heading">¶</a></h4>
+<p>Set <code class="docutils literal notranslate"><span class="pre">solver_type:</span> <span class="pre">bicgstab</span></code> on the group and configure the following under
+<code class="docutils literal notranslate"><span class="pre">solver_parameters</span></code>:</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 30.0%" />
+<col style="width: 15.0%" />
+<col style="width: 55.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">update_keys</span></code></p></td>
+<td><p>Required</p></td>
+<td><p>Nonempty list of unknown tensors, present in the group’s inputs
+and outputs. Their input values provide the initial guesses.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">operator_keys</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[]</span></code></p></td>
+<td><p>Selects operator outputs for the common residual construction.
+The resulting operator keys must match <code class="docutils literal notranslate"><span class="pre">update_keys</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dict_variable_to_right</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{}</span></code></p></td>
+<td><p>Maps each unknown to its right-hand-side input key. An omitted unknown
+uses a zero right-hand side.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dict_variable_to_dirichlet</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{}</span></code></p></td>
+<td><p>Maps unknowns to boundary-value input keys. Without an entry, boundary
+conditions must already be handled by the operator.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">convergence_threshold</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0.01</span></code></p></td>
+<td><p>Positive threshold for each tensor’s absolute squared residual norm.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">divergence_threshold</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">100</span></code></p></td>
+<td><p>Upper threshold for that criterion; must exceed the convergence
+threshold.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">max_iterations</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">100</span></code></p></td>
+<td><p>Iteration limit. The BiCGStab runtime requires a value greater than one.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">precondition_type</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">none</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">none</span></code> or <code class="docutils literal notranslate"><span class="pre">random_jacobi</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">precondition_parameters</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{}</span></code></p></td>
+<td><p>For <code class="docutils literal notranslate"><span class="pre">random_jacobi</span></code>, <code class="docutils literal notranslate"><span class="pre">num_of_trials</span></code> controls the number of random
+diagonal-estimation probes; its default is <code class="docutils literal notranslate"><span class="pre">1</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">exact_backward_flag</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
+<td><p>Uses autograd through the executed iterations. With <code class="docutils literal notranslate"><span class="pre">false</span></code>, computes
+gradients using the adjoint method, solving a system with the transposed
+operator.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">log_level</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">warning</span></code></p></td>
+<td><p>Logging level for nonconvergence: <code class="docutils literal notranslate"><span class="pre">warning</span></code>, <code class="docutils literal notranslate"><span class="pre">info</span></code>, or <code class="docutils literal notranslate"><span class="pre">debug</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">inputs</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">x</span><span class="w">      </span><span class="c1"># Initial guess.</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">b</span><span class="w">      </span><span class="c1"># Discrete right-hand side.</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">x_bnd</span><span class="w">  </span><span class="c1"># Dirichlet values; NaN at unconstrained nodes.</span>
+<span class="nt">outputs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">x</span><span class="p p-Indicator">]</span><span class="w">  </span><span class="c1"># Group modules return the discrete Laplacian Lx.</span>
+<span class="nt">solver_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bicgstab</span>
+<span class="nt">is_steady_problem</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">  </span><span class="c1"># Solve -Lx = b.</span>
+<span class="nt">solver_parameters</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">update_keys</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">x</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">operator_keys</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">x</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">dict_variable_to_right</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">x</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">b</span>
+<span class="w">  </span><span class="nt">dict_variable_to_dirichlet</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">x</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">x_bnd</span>
+<span class="w">  </span><span class="nt">convergence_threshold</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.0e-8</span>
+<span class="w">  </span><span class="nt">divergence_threshold</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.0e5</span>
+<span class="w">  </span><span class="nt">max_iterations</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">200</span>
+<span class="w">  </span><span class="nt">precondition_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">none</span>
+<span class="w">  </span><span class="nt">exact_backward_flag</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">  </span><span class="nt">log_level</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">warning</span>
+</pre></div>
+</div>
+</section>
+<section id="id20">
+<h4>Convergence<a class="headerlink" href="#id20" title="Link to this heading">¶</a></h4>
+<p>After each full update, the stopping criterion for each updated tensor is:</p>
+<div class="math-wrapper docutils container">
+<div class="math notranslate nohighlight">
+\[c_{k+1}=\lVert r_{k+1}\rVert_2^2.\]</div>
+</div>
+<p>Unlike CG, this criterion is not divided by its initial value. For example,
+<code class="docutils literal notranslate"><span class="pre">convergence_threshold:</span> <span class="pre">0.01</span></code> requires an absolute residual norm below
+<code class="docutils literal notranslate"><span class="pre">0.1</span></code>, rather than a relative reduction by that factor.</p>
+<ul class="simple">
+<li><p>Convergence requires every criterion to be strictly below
+<code class="docutils literal notranslate"><span class="pre">convergence_threshold</span></code>. Divergence is detected when every criterion is
+strictly above <code class="docutils literal notranslate"><span class="pre">divergence_threshold</span></code>.</p></li>
+<li><p>The initial squared residual norms are checked against an internal
+<code class="docutils literal notranslate"><span class="pre">1e-16</span></code> cutoff. Iteration is skipped unless every updated tensor meets
+or exceeds it. This cutoff is not a YAML setting.</p></li>
+<li><p>At the iteration limit, the solver returns the current iterate and logs
+nonconvergence.</p></li>
+</ul>
+</section>
+<section id="id21">
+<h4>Precautions<a class="headerlink" href="#id21" title="Link to this heading">¶</a></h4>
+<ul class="simple">
+<li><p>Linearity is not automatically validated. Nonsymmetric systems are allowed.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">exact_backward_flag:</span> <span class="pre">false</span></code>, gradients are computed using the
+adjoint method, which requires solving an adjoint system. This assumes
+that the solution is sufficiently converged.</p></li>
+</ul>
+</section>
+</section>
+</section>
+<section id="general-precautions">
+<h2>General Precautions<a class="headerlink" href="#general-precautions" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p>Convergence depends on the problem, initial values, and solver, and is not
+guaranteed. Iteration can oscillate or diverge; simple iteration can diverge
+even when a fixed point exists.</p></li>
+<li><p>Reaching <code class="docutils literal notranslate"><span class="pre">max_iterations</span></code> does not imply convergence. Check the stopping
+criterion and returned solution for the problem of interest.</p></li>
+<li><p>Choose thresholds according to each solver’s stopping criterion and the
+numerical scale. Absolute residual norms also depend on tensor size;
+thresholds are not interchangeable across solvers.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">exact_backward_flag:</span> <span class="pre">false</span></code>, gradients are computed using the
+adjoint method, which requires solving an adjoint system. This assumes
+that the solution is sufficiently converged.</p></li>
+<li><p>Updated tensors must retain compatible shapes and physical dimensions
+across iterations.</p></li>
+<li><p>Additional iterations increase computation. Gradient calculation and memory
+usage depend on the solver’s backward implementation.</p></li>
+</ul>
+<p>See <a class="reference internal" href="../../reference/settings.html"><span class="doc">settings</span></a> for detailed configuration fields.</p>
+</section>
+<section id="references">
+<h2>References<a class="headerlink" href="#references" title="Link to this heading">¶</a></h2>
+<div role="list" class="citation-list">
+<div class="citation" id="bb1988" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id3">BB1988</a><span class="fn-bracket">]</span></span>
+<p>Jonathan Barzilai and Jonathan M. Borwein.
+Two-point step size gradient methods.
+<em>IMA Journal of Numerical Analysis</em>, 8(1):141-148, 1988.</p>
+</div>
+<div class="citation" id="broyden1965" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id8">Broyden1965</a><span class="fn-bracket">]</span></span>
+<p>C. G. Broyden.
+A Class of Methods for Solving Nonlinear Simultaneous Equations
+<em>Journal: Math. Comp.</em> 19 (1965), 577-593</p>
+</div>
+<div class="citation" id="cg1952" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id13">CG1952</a><span class="fn-bracket">]</span></span>
+<p>Hestenes, Magnus R.; Stiefel, Eduard
+Methods of Conjugate Gradients for Solving Linear Systems
+<em>Journal of Research of the National Bureau of Standards</em> 49 (6).</p>
+</div>
+<div class="citation" id="bicgstab1992" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id18">BiCGStab1992</a><span class="fn-bracket">]</span></span>
+<p>Van der Vorst, H. A
+Bi-CGSTAB: A Fast and Smoothly Converging Variant of Bi-CG for the Solution of Nonsymmetric Linear Systems
+<em>SIAM Journal on Scientific and Statistical Computing</em>, 13(2):631-644, 1992.</p>
+</div>
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="time_series.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Working with Time-Series Data</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="activation_checkpointing.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Activation checkpointing</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2024, RICOS
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Iterative Solvers</a><ul>
+<li><a class="reference internal" href="#overview">Overview</a></li>
+<li><a class="reference internal" href="#usage">Usage</a><ul>
+<li><a class="reference internal" href="#minimal-example">Minimal Example</a></li>
+<li><a class="reference internal" href="#choosing-a-solver">Choosing a Solver</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#problem-formulation-and-notation">Problem Formulation and Notation</a></li>
+<li><a class="reference internal" href="#solver-details">Solver Details</a><ul>
+<li><a class="reference internal" href="#simple-iteration-simple">Simple Iteration (simple)</a><ul>
+<li><a class="reference internal" href="#iteration-scheme">Iteration Scheme</a></li>
+<li><a class="reference internal" href="#configuration">Configuration</a></li>
+<li><a class="reference internal" href="#convergence">Convergence</a></li>
+<li><a class="reference internal" href="#precautions">Precautions</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#barzilai-borwein-bb">Barzilai-Borwein (bb)</a><ul>
+<li><a class="reference internal" href="#id2">Iteration Scheme</a></li>
+<li><a class="reference internal" href="#id4">Configuration</a></li>
+<li><a class="reference internal" href="#id5">Convergence</a></li>
+<li><a class="reference internal" href="#id6">Precautions</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#limited-memory-broyden-broyden">Limited-Memory Broyden (broyden)</a><ul>
+<li><a class="reference internal" href="#id7">Iteration Scheme</a></li>
+<li><a class="reference internal" href="#id9">Configuration</a></li>
+<li><a class="reference internal" href="#id10">Convergence</a></li>
+<li><a class="reference internal" href="#id11">Precautions</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#conjugate-gradient-cg">Conjugate Gradient (cg)</a><ul>
+<li><a class="reference internal" href="#id12">Iteration Scheme</a></li>
+<li><a class="reference internal" href="#id14">Configuration</a></li>
+<li><a class="reference internal" href="#id15">Convergence</a></li>
+<li><a class="reference internal" href="#id16">Precautions</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#bicgstab-bicgstab">BiCGStab (bicgstab)</a><ul>
+<li><a class="reference internal" href="#id17">Iteration Scheme</a></li>
+<li><a class="reference internal" href="#id19">Configuration</a></li>
+<li><a class="reference internal" href="#id20">Convergence</a></li>
+<li><a class="reference internal" href="#id21">Precautions</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><a class="reference internal" href="#general-precautions">General Precautions</a></li>
+<li><a class="reference internal" href="#references">References</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../../_static/documentation_options.js?v=be1c004d"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../../_static/sg-tags.js?v=d80f6fa4"></script>
+    <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    </body>
+</html>
