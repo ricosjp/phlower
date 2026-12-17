@@ -12,7 +12,10 @@ import scipy.sparse as sp
 import torch
 import torch.multiprocessing as mp
 import yaml
+from phlower_tensor import phlower_tensor
+from phlower_tensor.collections import phlower_tensor_collection
 
+from phlower.data import LumpedTensorData
 from phlower.io import (
     PhlowerDirectory,
     PhlowerYamlFile,
@@ -1458,3 +1461,49 @@ def test__train_with_gradient_accumulation_steps(
     # loss_steps = losses
     for i in range(0, len(losses), n_desired_loss_interval):
         assert np.unique(losses[i : i + n_desired_loss_interval]).size == 1
+
+
+def _run_step(runner: _BatchStepRunner, n_points: int, n_edges: int) -> None:
+    # Only the shapes of the batch matter: everything else is a mock.
+    i = torch.arange(n_edges)
+    edges = torch.stack([i % n_points, i // n_points])
+    adjacency = torch.sparse_coo_tensor(
+        edges, torch.ones(n_edges), (n_points, n_points)
+    )
+    batch = LumpedTensorData(
+        x_data=phlower_tensor_collection(
+            {"x": phlower_tensor(torch.rand(n_points, 3))}
+        ),
+        y_data=phlower_tensor_collection(
+            {"y": phlower_tensor(torch.rand(n_points, 1))}
+        ),
+        field_data=phlower_tensor_collection(
+            {"adjacency": phlower_tensor(adjacency)}
+        ),
+    )
+    runner.run(
+        tr_batch=batch,
+        scheduled_optimizer=mock.MagicMock(),
+        model=mock.MagicMock(),
+        loss_calculator=mock.MagicMock(),
+    )
+
+
+def test__empty_cache_only_when_batch_shapes_change():
+    runner = _BatchStepRunner(gradient_accumulation_steps=1)
+
+    # Pretend that a GPU is available, and record the calls to empty_cache
+    with (
+        mock.patch("torch.cuda.is_available", return_value=True),
+        mock.patch("torch.cuda.empty_cache") as empty_cache,
+    ):
+        for n_points, n_edges, desired_emptied in [
+            (10, 20, True),  # first batch
+            (10, 20, False),  # same shapes as the previous batch
+            (10, 30, True),  # more edges
+            (20, 30, True),  # more points
+            (10, 30, True),  # fewer points
+        ]:
+            empty_cache.reset_mock()
+            _run_step(runner, n_points, n_edges)
+            assert empty_cache.called == desired_emptied
