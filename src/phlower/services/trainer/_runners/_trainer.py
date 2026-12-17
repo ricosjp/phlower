@@ -225,6 +225,7 @@ class _UpdateTimingCounter:
 class _BatchStepRunner:
     def __init__(self, gradient_accumulation_steps: int = 1):
         self._update_counter = _UpdateTimingCounter(gradient_accumulation_steps)
+        self._last_shapes: tuple[tuple[int, ...], ...] | None = None
 
     def run(
         self,
@@ -235,6 +236,7 @@ class _BatchStepRunner:
         *,
         state: CalculationState | None = None,
     ) -> tuple[float, dict[str, float]]:
+        self._empty_cache_if_shapes_change(tr_batch)
 
         if self._update_counter.count == 0:
             scheduled_optimizer.zero_grad()
@@ -262,9 +264,6 @@ class _BatchStepRunner:
         _last_loss = loss.detach().to_tensor().float().item()
 
         del loss
-        # NOTE: This is necessary to use less memory
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
 
         if isinstance(model, PhlowerGroupModule):
             # When the model is DistributedDataParallel,
@@ -273,3 +272,25 @@ class _BatchStepRunner:
 
         self._update_counter.increment()
         return _last_loss, _detached_losses
+
+    def _empty_cache_if_shapes_change(self, tr_batch: LumpedTensorData) -> None:
+        # Emptying the cache keeps less GPU memory reserved when the batch
+        # shapes change. Batches of the same shapes reuse the cached memory:
+        # allocating it again would only take time.
+        tensors = (
+            *tr_batch.x_data.values(),
+            *tr_batch.y_data.values(),
+            *(v for _, v in tr_batch.field_data.items()),
+        )
+        shapes = tuple(_shape(v.to_tensor()) for v in tensors)
+        if shapes != self._last_shapes and torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        self._last_shapes = shapes
+
+
+def _shape(tensor: torch.Tensor) -> tuple[int, ...]:
+    # Sparse tensors of the same shape (e.g. the adjacency matrices of two
+    # meshes with as many nodes) can differ in their number of nonzeros.
+    if tensor.layout == torch.strided:
+        return tuple(tensor.shape)
+    return (*tensor.shape, tensor._nnz())

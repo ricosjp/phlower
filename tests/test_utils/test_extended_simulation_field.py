@@ -101,6 +101,29 @@ def test__dimensions_of_graphlow_simulation_field():
         assert actual.dimension.to_physics_dimension() == PhysicalDimensions(v)
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 12),
+    reason="Not supported in Python versions below 3.12",
+)
+def test__items_of_graphlow_simulation_field():
+    field_tensors = {"v1": phlower_tensor(torch.rand(10, 3))}
+    pv_mesh = pv.ImageData(dimensions=(10, 1, 1), spacing=(1.0, 1.0, 1.0))
+    pv_mesh.point_data["v2"] = np.random.rand(pv_mesh.n_points, 3).astype(
+        np.float32
+    )
+    field = create_simulation_field(
+        field_tensors=field_tensors,
+        batch_info={},
+        tensor_mesh=PyVistaMeshAdapter(pv_mesh=pv_mesh, dimensions={}),
+    )
+
+    items = dict(field.items())
+
+    assert items.keys() == field.keys()
+    for name, actual in items.items():
+        assert actual is field[name]
+
+
 # endregion
 
 # region test for FieldDataOverrideContext

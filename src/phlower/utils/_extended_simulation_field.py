@@ -113,7 +113,7 @@ class GraphlowSimulationField(ISimulationField):
         return self._mesh.point_data.keys() | self._field_tensors.keys()
 
     def items(self) -> ItemsView[str, PhlowerTensor]:
-        return self._mesh.point_data.items() | self._field_tensors.items()
+        return {name: self[name] for name in self.keys()}.items()
 
     def __getitem__(self, name: str) -> PhlowerTensor:
         if name in self._mesh.point_data:
