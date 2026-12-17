@@ -7,7 +7,11 @@ from torch.utils.data import DataLoader
 from phlower.nn import PhlowerGroupModule
 from phlower.services.loss_operations import LossCalculator
 from phlower.services.trainer._handlers import PhlowerHandlersRunner
-from phlower.services.utils import INoiseAwareScaler, SlidingWindowHelper
+from phlower.services.utils import (
+    ForwardAutocast,
+    INoiseAwareScaler,
+    SlidingWindowHelper,
+)
 from phlower.settings import (
     PhlowerTrainerSetting,
     SlidingWindowForStage,
@@ -38,6 +42,7 @@ class EvaluationRunner:
         self._trainer_setting = trainer_setting
         self._loss_calculator = loss_calculator
         self._handlers = handlers
+        self._autocast = ForwardAutocast.from_setting(trainer_setting)
 
     def run(
         self,
@@ -194,6 +199,7 @@ class EvaluationRunner:
                     self._handlers,
                     state=state,
                     noise_scaler=noise_scaler,
+                    autocast=self._autocast,
                 )
                 results.extend(_loss_list)
                 results_details.extend(_loss_details)
@@ -256,6 +262,7 @@ class EvaluationRunner:
                     loss_function,
                     self._handlers,
                     noise_scaler=noise_scaler,
+                    autocast=self._autocast,
                 )
 
                 pbar.update(
@@ -286,14 +293,18 @@ def _evaluation_batch_step(
     state: CalculationState | None = None,
     *,
     noise_scaler: INoiseAwareScaler,
+    autocast: ForwardAutocast,
 ) -> tuple[list[float], dict[str, float] | None]:
     results: list[float] = []
     results_details: list[dict[str, np.ndarray]] = []
 
     for _batch in sliding_window_helper:
         _batch = noise_scaler.apply(_batch, add_noise=False)
-        h = model.forward(
-            _batch.x_data, field_data=_batch.field_data, state=state
+        h = autocast.run(
+            model.forward,
+            _batch.x_data,
+            field_data=_batch.field_data,
+            state=state,
         )
         val_losses = loss_calculator.calculate(
             h,

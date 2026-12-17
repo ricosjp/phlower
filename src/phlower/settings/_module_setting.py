@@ -68,6 +68,13 @@ class ModuleSetting(IModuleSetting, pydantic.BaseModel):
     Ignored while gradient calculation is disabled.
     """
 
+    autocast: bool = Field(True, frozen=True)
+    """
+    If False, this module runs in float32 when the forward pass runs under
+    autocast mixed precision: its lower-precision inputs are cast to float32
+    and autocast is disabled inside it. Defaults to True.
+    """
+
     nn_parameters_same_as: str | None = Field(None)
     """
     name of another module to copy nn_parameters.

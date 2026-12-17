@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Self
+from typing import Literal, Self
 
 import pydantic
 
@@ -107,6 +107,13 @@ class PhlowerPredictorSetting(pydantic.BaseModel):
     random_seed: int = 0
     """
     random seed. Defaults to 0
+    """
+
+    autocast_dtype: Literal["bfloat16"] | None = None
+    """
+    If set, forward passes run in mixed precision with torch.autocast in
+    this dtype: matrix products in bfloat16; parameters and outputs in
+    float32. Defaults to None (float32).
     """
 
     target_epoch: int | None = None

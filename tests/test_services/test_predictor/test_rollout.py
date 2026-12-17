@@ -202,6 +202,39 @@ def test__rollout(
             )
 
 
+def test__rollout_in_bfloat16(trained_model: _TrainedModel):
+    # Each step converts its outputs to numpy, which has no bfloat16.
+    predictor = PhlowerPredictor(
+        model_directory=trained_model.model_directory,
+        predict_setting=PhlowerPredictorSetting(
+            **_prediction_setting() | {"autocast_dtype": "bfloat16"}
+        ),
+        scaling_setting=PhlowerSetting.read_yaml(trained_model.scaling_yaml),
+    )
+    # Consumed one after the other: each generator holds a no-grad context.
+    desired = list(
+        _create_predictor(trained_model).predict(
+            trained_model.preprocessed_directories,
+            perform_inverse_scaling=True,
+        )
+    )
+    actual = list(
+        predictor.predict(
+            trained_model.preprocessed_directories,
+            perform_inverse_scaling=True,
+        )
+    )
+
+    for actual_result, desired_result in zip(actual, desired, strict=True):
+        assert actual_result.prediction_data.keys() == (
+            desired_result.prediction_data.keys()
+        )
+        for name, value in actual_result.prediction_data.items():
+            assert value.dtype == np.float32
+            assert value.shape == desired_result.prediction_data[name].shape
+            assert np.all(np.isfinite(value))
+
+
 def test__rollout_takes_other_inputs_from_data(trained_model: _TrainedModel):
     directories = trained_model.preprocessed_directories
     predictor = _create_predictor(trained_model, variables=_ONLY_U)

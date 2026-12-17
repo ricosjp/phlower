@@ -440,6 +440,13 @@ class PhlowerTrainerSetting(pydantic.BaseModel):
     Defaults to False.
     """
 
+    autocast_dtype: Literal["bfloat16"] | None = None
+    """
+    If set, forward passes run in mixed precision with torch.autocast in
+    this dtype: matrix products in bfloat16; parameters, gradients,
+    optimizer state and outputs in float32. Defaults to None (float32).
+    """
+
     evaluate_context_manager: Literal[
         "inference_mode", "no_grad", "enable_grad"
     ] = "inference_mode"

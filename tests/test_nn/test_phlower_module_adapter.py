@@ -207,3 +207,53 @@ def test__field_data_is_overwritten():
         field_data["support1"].to_tensor().to_dense().numpy(),
         support1_field.to_tensor().to_dense().numpy(),
     )
+
+
+def _module(autocast: bool) -> PhlowerModuleAdapter:
+    setting = ModuleSetting(
+        nn_type="MLP",
+        name="aa",
+        input_keys=["sample"],
+        output_key="out",
+        autocast=autocast,
+        nn_parameters={"nodes": [3, 4], "activations": ["identity"]},
+    )
+    return PhlowerModuleAdapter.from_setting(setting)
+
+
+@pytest.mark.parametrize(
+    "autocast, input_dtype, desired_dtype",
+    [
+        (True, torch.float32, torch.bfloat16),
+        (False, torch.float32, torch.float32),
+        (False, torch.bfloat16, torch.float32),
+    ],
+)
+def test__output_dtype_under_autocast(
+    autocast: bool, input_dtype: torch.dtype, desired_dtype: torch.dtype
+):
+    model = _module(autocast)
+    inputs = phlower_tensor_collection(
+        {"sample": phlower_tensor(torch.rand(5, 3, dtype=input_dtype))}
+    )
+
+    with torch.autocast("cpu", dtype=torch.bfloat16):
+        actual = model.forward(inputs).unique_item()
+
+    assert actual.dtype == desired_dtype
+
+
+def test__module_without_autocast_gives_float32_result():
+    model = _module(autocast=False)
+    inputs = phlower_tensor_collection(
+        {"sample": phlower_tensor(torch.rand(5, 3))}
+    )
+
+    with torch.no_grad():
+        with torch.autocast("cpu", dtype=torch.bfloat16):
+            actual = model.forward(inputs).unique_item()
+        desired = model.forward(inputs).unique_item()
+
+    torch.testing.assert_close(
+        actual.to_tensor(), desired.to_tensor(), rtol=0, atol=0
+    )
