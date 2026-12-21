@@ -300,7 +300,7 @@ class IsoGCN(IPhlowerCoreModule, torch.nn.Module):
                 x, layer=self._self_network
             )
             h = self._self_network.forward(x)
-            return self._propagate(h)
+            return self._propagate(h, supports)
 
         raise NotImplementedError(
             f"multiplication order: {self._mul_order} is not implemeted."

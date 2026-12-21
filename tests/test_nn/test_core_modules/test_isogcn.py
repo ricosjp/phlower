@@ -590,6 +590,50 @@ def test__forbid_operation_for_tensor_with_ah_w(
 
 # endregion
 
+# region test for multiplication order
+
+
+def test__a_hw_is_the_same_as_ah_w_without_nonlinear_operation():
+    n_nodes, n_feature = 10, 5
+    support_names = ["isoam_x", "isoam_y", "isoam_z"]
+    field = SimulationField(
+        field_tensors=phlower_tensor_collection(
+            generate_isoam_like_matrix(
+                np.random.rand(n_nodes, 3), support_names
+            )
+        )
+    )
+    h = phlower_tensor_collection(
+        {"h": phlower_tensor(torch.rand(n_nodes, n_feature))}
+    )
+    a_hw, ah_w = (
+        IsoGCN(
+            nodes=[n_feature, 4],
+            mul_order=mul_order,
+            isoam_names=support_names,
+            propagations=["convolution"],
+            use_self_network=True,
+            self_network_activations=["identity"],
+            self_network_dropouts=[],
+            self_network_bias=False,
+        )
+        for mul_order in ["a_hw", "ah_w"]
+    )
+    a_hw.load_state_dict(ah_w.state_dict())
+
+    actual = a_hw.forward(h, field_data=field)
+    desired = ah_w.forward(h, field_data=field)
+
+    np.testing.assert_array_almost_equal(
+        actual.to_tensor().detach().numpy(),
+        desired.to_tensor().detach().numpy(),
+        decimal=5,
+    )
+
+
+# endregion
+
+
 # region Test for Neumann condition
 
 
