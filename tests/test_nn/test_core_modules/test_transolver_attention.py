@@ -1,3 +1,6 @@
+from unittest.mock import patch
+
+import einops
 import hypothesis.strategies as st
 import numpy as np
 import pytest
@@ -84,6 +87,29 @@ def test__raise_error_when_temperature_set_with_learnable():
             learnable_temperature=True,
             temperature=0.5,
         )
+
+
+def test__applies_configured_linear_initializer():
+    setting = TransolverAttentionSetting(
+        nodes=[16, 16, 16],
+        heads=8,
+        linear_init={"init_parameters": {"std": 0.03}},
+    )
+    # Record the calls to trunc_normal_, which still initializes the weights
+    with patch(
+        "torch.nn.init.trunc_normal_", wraps=torch.nn.init.trunc_normal_
+    ) as initialize:
+        model = TransolverAttention.from_setting(setting)
+
+    # Tensors are identified by object (id)
+    actual = {
+        id(call.args[0]): call.kwargs["std"]
+        for call in initialize.call_args_list
+    }
+    layers = [
+        layer for layer in model.modules() if isinstance(layer, torch.nn.Linear)
+    ]
+    assert actual == {id(layer.weight): 0.03 for layer in layers}
 
 
 @pytest.mark.parametrize("learnable_temperature", [True, False])
@@ -201,3 +227,101 @@ def test__transolver_attention_for_batched_tensor(
 
     assert result.shape[:-1] == desired_shape[:-1]
     assert result.shape[-1] == nodes[-1]
+
+
+def _original_transolver_attention(
+    model: TransolverAttention, x: torch.Tensor
+) -> torch.Tensor:
+    """Physics-Attention of Transolver, with the projections on the points."""
+    heads = model._heads
+    k_x = einops.rearrange(model._to_k_x(x), "n (h f) -> h n f", h=heads)
+    v_x = einops.rearrange(model._to_v_x(x), "n (h f) -> h n f", h=heads)
+    temperature = model._temperature
+    if model._learnable_temperature:
+        temperature = torch.clamp(temperature[0], min=0.1)
+    weights = torch.softmax(model._to_slice_weights(k_x) / temperature, -1)
+    tokens = weights.transpose(-2, -1) @ v_x
+    tokens = tokens / (weights.sum(-2).unsqueeze(-1) + 1e-5)
+    tokens = torch.nn.functional.scaled_dot_product_attention(
+        model._to_q_s(tokens), model._to_k_s(tokens), model._to_v_s(tokens)
+    )
+    out = einops.rearrange(weights @ tokens, "h n f -> n (h f)")
+    return model._to_out(out)
+
+
+@pytest.mark.parametrize(
+    "nodes, heads, slice_num", [([8, 16, 8], 4, 6), ([5, 12, 3], 3, 10)]
+)
+@pytest.mark.parametrize("learnable_temperature", [True, False])
+def test__same_result_as_original_formulation(
+    nodes: list[int], heads: int, slice_num: int, learnable_temperature: bool
+):
+    model = TransolverAttention(
+        nodes=nodes,
+        heads=heads,
+        slice_num=slice_num,
+        learnable_temperature=learnable_temperature,
+    ).double()
+    with torch.no_grad():
+        for parameter in model.parameters():
+            parameter.normal_()
+    x = torch.rand(40, nodes[0], dtype=torch.float64, requires_grad=True)
+
+    actual = model.forward(
+        phlower_tensor_collection({"input": phlower_tensor(x)})
+    ).to_tensor()
+    actual_grads = torch.autograd.grad(actual.sum(), [x, *model.parameters()])
+    desired = _original_transolver_attention(model, x)
+    desired_grads = torch.autograd.grad(desired.sum(), [x, *model.parameters()])
+
+    torch.testing.assert_close(actual, desired)
+    for actual_grad, desired_grad in zip(
+        actual_grads, desired_grads, strict=True
+    ):
+        torch.testing.assert_close(actual_grad, desired_grad)
+
+
+def test__float64():
+    model = TransolverAttention(nodes=[8, 16, 8], heads=4).double()
+    x = torch.rand(50, 8, dtype=torch.float64)
+
+    actual = model.forward(
+        phlower_tensor_collection({"input": phlower_tensor(x)})
+    )
+
+    assert actual.dtype == torch.float64
+
+
+def test__output_in_autocast_dtype():
+    model = TransolverAttention(nodes=[8, 16, 8], heads=4)
+    x = torch.rand(50, 8)
+
+    with torch.autocast("cpu", dtype=torch.bfloat16):
+        actual = model.forward(
+            phlower_tensor_collection({"input": phlower_tensor(x)})
+        )
+
+    assert actual.dtype == torch.bfloat16
+
+
+def test__no_dropout_in_eval_mode():
+    model = TransolverAttention(nodes=[8, 16, 8], heads=4, dropout=0.5)
+    model.eval()
+    inputs = phlower_tensor_collection(
+        {"input": phlower_tensor(torch.rand(50, 8))}
+    )
+
+    np.testing.assert_array_equal(
+        model.forward(inputs).numpy(), model.forward(inputs).numpy()
+    )
+
+
+def test__slice_logits_in_float32_under_autocast():
+    model = TransolverAttention(nodes=[8, 16, 8], heads=4, slice_num=6)
+    x = torch.rand(1, 50, 8).bfloat16()
+
+    with torch.autocast("cpu", dtype=torch.bfloat16):
+        actual = model._slice_logits(x)
+
+    assert actual.dtype == torch.float32
+    torch.testing.assert_close(actual, model._slice_logits(x.float()))

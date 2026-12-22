@@ -17,7 +17,8 @@ Usage
 -----
 
 Set ``checkpoint: true`` on a supported module. The default is ``false``.
-Supported types are ``MLP``, ``GCN``, ``IsoGCN``, and ``EnEquivariantMLP``.
+Supported types are ``MLP``, ``GCN``, ``IsoGCN``, ``EnEquivariantMLP``, and
+``TransolverAttention``.
 
 .. code-block:: yaml
 

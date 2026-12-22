@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import Self
 
-import einops
 import torch
 from phlower_tensor import ISimulationField, PhlowerTensor
 from phlower_tensor.collections import IPhlowerTensorCollections
@@ -12,6 +11,7 @@ from phlower_tensor.functionals import (
     unbatch,
 )
 
+from phlower.nn._core_modules._utils import LinearInitSetting
 from phlower.nn._interface_module import (
     IPhlowerCoreModule,
     IReadonlyReferenceGroup,
@@ -31,7 +31,12 @@ class TransolverAttention(IPhlowerCoreModule, torch.nn.Module):
     2. Attention: Compute attention among physics-aware/slice tokens.
     3. Deslice: Project physics-aware/slice tokens back to original space.
 
-    Ref: https://arxiv.org/abs/2402.02366
+    It is implemented as in Transolver-3 with the optimized computations.
+
+    Refs:
+
+    - Transolver: https://arxiv.org/abs/2402.02366
+    - Transolver-3: https://arxiv.org/abs/2602.04940
 
     Parameters
     ----------
@@ -51,6 +56,10 @@ class TransolverAttention(IPhlowerCoreModule, torch.nn.Module):
     temperature: float | None
         Fixed slice-softmax divisor used when learnable_temperature is
         False. Default is None, which means sqrt(inner_dim // heads).
+    linear_init: LinearInitSetting | None
+        Optional initializer for all the linear layers. Default is None,
+        which keeps the PyTorch defaults with an orthogonal slice
+        projection.
     unbatch_key: str | None
         Key of the unbatch operation.
 
@@ -98,6 +107,7 @@ class TransolverAttention(IPhlowerCoreModule, torch.nn.Module):
         dropout: float = 0.0,
         learnable_temperature: bool = True,
         temperature: float | None = None,
+        linear_init: LinearInitSetting | None = None,
         unbatch_key: str | None = None,
     ):
         super().__init__()
@@ -128,7 +138,8 @@ class TransolverAttention(IPhlowerCoreModule, torch.nn.Module):
                 temperature if temperature is not None else dim_head**0.5
             )
 
-        # Projections for point tokens
+        # Projections of the points: the key and slice projections are
+        # fused in _slice_logits, the value projection acts on the slice sums
         self._to_k_x = torch.nn.Linear(in_dim, inner_dim)
         self._to_v_x = torch.nn.Linear(in_dim, inner_dim)
         self._to_slice_weights = torch.nn.Linear(dim_head, slice_num)
@@ -144,10 +155,16 @@ class TransolverAttention(IPhlowerCoreModule, torch.nn.Module):
             torch.nn.Dropout(dropout),
         )
 
-        self._initialize_weights()
+        self._initialize_weights(linear_init)
 
-    def _initialize_weights(self):
-        torch.nn.init.orthogonal_(self._to_slice_weights.weight)
+    def _initialize_weights(self, linear_init: LinearInitSetting | None):
+        if linear_init is None:
+            torch.nn.init.orthogonal_(self._to_slice_weights.weight)
+            return
+
+        for layer in self.modules():
+            if isinstance(layer, torch.nn.Linear):
+                linear_init.apply(layer)
 
     def resolve(
         self, *, parent: IReadonlyReferenceGroup | None = None, **kwards
@@ -177,16 +194,16 @@ class TransolverAttention(IPhlowerCoreModule, torch.nn.Module):
         x = data.unique_item()
         node_dim = x.shape_pattern.nodes_dim
         unbatched_x = self._unbatch(x, field_data=field_data)
-
-        x = torch.cat([self._forward(x) for x in unbatched_x], dim=node_dim)
-
-        return x
+        if len(unbatched_x) == 1:
+            # torch.cat would copy the output even for one sample
+            return self._forward(unbatched_x[0])
+        return torch.cat([self._forward(x) for x in unbatched_x], dim=node_dim)
 
     def _unbatch(
         self, x: PhlowerTensor, field_data: ISimulationField | None
     ) -> list[PhlowerTensor]:
         if (field_data is None) or (self._reference_batch_name is None):
-            _logger.info(
+            _logger.debug(
                 "batch info is not passed to TransolverAttention. "
                 "Unbatch operation is skipped."
             )
@@ -201,29 +218,13 @@ class TransolverAttention(IPhlowerCoreModule, torch.nn.Module):
         x, restore_info = to_batch_node_feature(x_ph)
 
         ### (1) Slice
-        # Project to keys
-        k_x = self._to_k_x(x)
-        k_x = einops.rearrange(k_x, "b n (h f) -> b h n f", h=self._heads)
-
-        # Project to values
-        v_x = self._to_v_x(x)
-        v_x = einops.rearrange(v_x, "b n (h f) -> b h n f", h=self._heads)
-
         # Soft-assign each point to slices
-        temperature = self._temperature
-        if self._learnable_temperature:
-            temperature = torch.clamp(temperature, min=0.1)
-        logits = self._to_slice_weights(k_x)  # B H N S (S = slice_num)
         slice_weights = torch.nn.functional.softmax(
-            logits / temperature, dim=-1
-        )
+            self._slice_logits(x), dim=-1
+        )  # B N H S (S = slice_num)
 
-        # Aggregate points to slices
-        slice_token = slice_weights.transpose(-2, -1) @ v_x  # B H S F
-
-        # Normalize slice tokens
-        slice_norm = slice_weights.sum(-2)  # B H S
-        slice_token = slice_token / (slice_norm.unsqueeze(-1) + 1e-5)
+        weighted_sum, weight_sum = self._aggregate(x, slice_weights)
+        slice_token = weighted_sum / (weight_sum.unsqueeze(-1) + 1e-5)
 
         ### (2) Attention among slice tokens
         q_s = self._to_q_s(slice_token)
@@ -234,13 +235,77 @@ class TransolverAttention(IPhlowerCoreModule, torch.nn.Module):
             q_s,
             k_s,
             v_s,
-            dropout_p=self._dropout_rate,
+            dropout_p=self._dropout_rate if self.training else 0.0,
         )
 
         ### (3) Deslice
-        out_x = slice_weights @ out_slice_token  # B H N F
-        out_x = einops.rearrange(out_x, "b h n f -> b n (h f)")
-        out_x = self._to_out(out_x)
+        # The output projection is applied to the S slice tokens before the
+        # weighted sum over the slices, rather than to the N points:
+        # W concat_h(sum_s w_hs z_hs) + b = sum_h sum_s w_hs (W_h z_hs) + b
+        linear, dropout = self._to_out
+        out_slice_token = torch.einsum(
+            "bhsf,ohf->bhso",
+            out_slice_token,
+            linear.weight.unflatten(1, (self._heads, -1)),
+        )
+        # The bias is added inside the product, which keeps the output in
+        # the autocast dtype.
+        out_x = torch.baddbmm(
+            linear.bias, slice_weights.flatten(2), out_slice_token.flatten(1, 2)
+        )
+        out_x = dropout(out_x)
 
         out_x_ph = from_batch_node_feature(out_x, restore_info)
         return out_x_ph
+
+    def _per_head(self, parameter: torch.Tensor) -> torch.Tensor:
+        """(inner_dim, ...) -> (heads, inner_dim // heads, ...)"""
+        return parameter.unflatten(0, (self._heads, -1))
+
+    def _slice_logits(self, x: torch.Tensor) -> torch.Tensor:
+        """Logits of the slices divided by the temperature,
+        (B, N, C) -> (B, N, H, S).
+
+        The key projection, the slice projection and the temperature are
+        fused into one small matrix per head, applied to the points in one
+        product:
+        (W_s (W_k x + b_k) + b_s) / t = (W_s W_k / t) x + (W_s b_k + b_s) / t
+        Computations are done in float32 (or float64) even under autocast:
+        the softmax over the slices amplifies the rounding of lower-precision
+        logits into noise from point to point.
+        """
+        temperature = self._temperature
+        if self._learnable_temperature:
+            temperature = torch.clamp(temperature, min=0.1).view(-1, 1, 1)
+        slice_weight = self._to_slice_weights.weight  # S F
+        dtype = torch.promote_types(x.dtype, torch.float32)
+        with torch.autocast(x.device.type, enabled=False):
+            weight = slice_weight @ self._per_head(self._to_k_x.weight)  # H S C
+            bias = (
+                self._per_head(self._to_k_x.bias) @ slice_weight.T
+                + self._to_slice_weights.bias
+            ).unsqueeze(-1)  # H S 1
+            logits = torch.nn.functional.linear(
+                x.to(dtype),
+                (weight / temperature).flatten(0, 1).to(dtype),
+                (bias / temperature).flatten().to(dtype),
+            )
+        return logits.unflatten(-1, (self._heads, self._slice_num))
+
+    def _aggregate(
+        self, x: torch.Tensor, slice_weights: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Aggregate points to slices: weighted sums of the inputs, then
+        the value projection of the sums (B H S F), and the sums of the
+        weights (B H S).
+
+        The value projection is applied to the weighted sums rather than to
+        the points: sum_n w_n (W x_n + b) = W (sum_n w_n x_n) + (sum_n w_n) b.
+        """
+        weight_sum = slice_weights.sum(1)
+        weighted_x = torch.einsum("bnc,bnhs->bhsc", x, slice_weights)
+        value_weight = self._per_head(self._to_v_x.weight)  # H F C
+        value_bias = self._per_head(self._to_v_x.bias)  # H F
+        weighted_sum = torch.einsum("bhsc,hfc->bhsf", weighted_x, value_weight)
+        bias_sum = weight_sum.unsqueeze(-1) * value_bias.unsqueeze(1)
+        return weighted_sum + bias_sum, weight_sum
