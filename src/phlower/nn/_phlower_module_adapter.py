@@ -17,6 +17,7 @@ from phlower.nn._core_modules import (
     MLP,
     EnEquivariantMLP,
     IsoGCN,
+    TransolverAttention,
     get_module,
 )
 from phlower.nn._interface_module import (
@@ -91,11 +92,13 @@ class PhlowerModuleAdapter(torch.nn.Module, IPhlowerModuleAdapter):
             GCN,
             IsoGCN,
             EnEquivariantMLP,
+            TransolverAttention,
         ):
             raise ValueError(
                 f"Activation checkpoint is not supported for {name}: "
                 f"{type(layer).__name__}. "
-                "Supported modules: MLP, GCN, IsoGCN, EnEquivariantMLP."
+                "Supported modules: MLP, GCN, IsoGCN, EnEquivariantMLP, "
+                "TransolverAttention."
             )
 
         self._forward_post_hooks: list[PhlowerForwardHook] = []

@@ -94,6 +94,7 @@ SINGLE_MODULE_FILES = [
     "mlp_w_dropouts.yml",
     "gcn.yml",
     "isogcn.yml",
+    "transolver_attention.yml",
 ]
 INTEGRATION_MODULE_FILES = [
     "model.yml",

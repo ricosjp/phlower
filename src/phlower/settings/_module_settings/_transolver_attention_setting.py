@@ -10,6 +10,9 @@ from phlower.settings._interface import (
     IPhlowerLayerParameters,
     IReadOnlyReferenceGroupSetting,
 )
+from phlower.settings._module_settings._linear_init_setting import (
+    LinearInitSetting,
+)
 
 
 class TransolverAttentionSetting(IPhlowerLayerParameters, pydantic.BaseModel):
@@ -21,6 +24,7 @@ class TransolverAttentionSetting(IPhlowerLayerParameters, pydantic.BaseModel):
     dropout: float = Field(0.0, frozen=True)
     learnable_temperature: bool = Field(True, frozen=True)
     temperature: float | None = Field(None, frozen=True, gt=0)
+    linear_init: LinearInitSetting | None = Field(None, frozen=True)
 
     # special keyward to forbid extra fields in pydantic
     model_config = pydantic.ConfigDict(extra="forbid")
