@@ -88,6 +88,7 @@ class PhlowerIterationSolverType(StrEnum):
     bicgstab = "bicgstab"  # BiCGStab
     broyden = "broyden"
     anderson = "anderson"  # Anderson acceleration
+    newton = "newton"  # Jacobian-free Newton-Krylov
 
 
 class PhlowerCGPreconditionType(StrEnum):

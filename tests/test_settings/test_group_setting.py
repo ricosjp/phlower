@@ -23,7 +23,7 @@ def parse_file(file_name: str) -> dict:
     return data
 
 
-@pytest.mark.parametrize("solver_type", ["newton", "aaa", "bbb"])
+@pytest.mark.parametrize("solver_type", ["aaa", "bbb"])
 def test__not_implemeted_iteration_solver_name(solver_type: str):
     with pytest.raises(NotImplementedError) as ex:
         _ = GroupModuleSetting(

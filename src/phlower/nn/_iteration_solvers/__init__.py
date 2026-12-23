@@ -13,6 +13,7 @@ from phlower.nn._iteration_solvers._conjugate_gradient_solver import (
     ConjugateGradientSolver,
 )
 from phlower.nn._iteration_solvers._empty_solver import EmptySolver
+from phlower.nn._iteration_solvers._newton_solver import NewtonSolver
 from phlower.nn._iteration_solvers._simple_iteration_solver import (
     SimpleIterationSolver,
 )
@@ -26,6 +27,7 @@ _name2solver: dict[str, type[IFIterationSolver]] = {
     PhlowerIterationSolverType.bicgstab.name: BiCGStabSolver,
     PhlowerIterationSolverType.broyden.name: BroydenSolver,
     PhlowerIterationSolverType.anderson.name: AndersonAccelerationSolver,
+    PhlowerIterationSolverType.newton.name: NewtonSolver,
 }
 
 
