@@ -1,5 +1,5 @@
 """Common problem for the adjoint gradient tests of the nonlinear
-fixed-point solvers (BB, Broyden, Anderson acceleration)."""
+fixed-point solvers (BB, Broyden, Anderson acceleration, Newton)."""
 
 from __future__ import annotations
 

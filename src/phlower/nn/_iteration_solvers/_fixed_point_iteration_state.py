@@ -1,8 +1,8 @@
 """Iteration state shared by nonlinear fixed-point solvers.
 
-Used by the Barzilai-Borwein, Broyden and Anderson acceleration solvers,
-which judge convergence and divergence from a residual norm. The linear
-solvers (CG, BiCGStab) keep their own convergence flags.
+Used by the Barzilai-Borwein, Broyden, Anderson acceleration and Newton
+solvers, which judge convergence and divergence from a residual norm. The
+linear solvers (CG, BiCGStab) keep their own convergence flags.
 """
 
 from __future__ import annotations

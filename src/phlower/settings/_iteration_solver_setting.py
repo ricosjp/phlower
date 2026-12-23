@@ -514,6 +514,114 @@ class AndersonAccelerationSolverSetting(
         return self.update_keys
 
 
+class NewtonSolverSetting(pydantic.BaseModel, IPhlowerIterationSolverSetting):
+    convergence_threshold: float = pydantic.Field(0.01, gt=0)
+    """
+    Convergence threshold for the solver.
+    """
+
+    max_iterations: int = pydantic.Field(100, gt=0)
+    """
+    Maximum number of iterations for the solver.
+    """
+
+    divergence_threshold: float = pydantic.Field(100, gt=0)
+    """
+    Divergence threshold for the solver.
+    """
+
+    update_keys: list[str] = pydantic.Field(default_factory=list)
+    """
+    List of variable names to be updated by the solver.
+    """
+
+    operator_keys: list[str] = pydantic.Field(default_factory=list)
+    """
+    List of residual variable names to calculate residuals for.
+    If empty list is given, residual values are calculated for
+    subtracting values of update_keys.
+    """
+
+    exit_before_update_when_diverged: bool = False
+    """
+    Whether to exit the iteration before updating variables when diverged.
+    If False, the solver will update variables even when diverged,
+    and then exit the iteration. Defaults to False.
+    """
+
+    linear_max_iterations: int = pydantic.Field(100, gt=1)
+    """
+    Maximum number of iterations for BiCGStab solving the Newton step
+    J dx = R.
+    """
+
+    linear_convergence_threshold: float = pydantic.Field(1.0e-8, gt=0)
+    """
+    Convergence threshold for BiCGStab solving the Newton step J dx = R.
+    Applied to the squared residual norm relative to ||R||^2,
+    e.g. 1e-8 means ||J dx - R|| < 1e-4 ||R||.
+    Since J v is approximated by finite differences, values much smaller
+    than about 1e-8 cannot be reached in float32.
+    """
+
+    linear_divergence_threshold: float = pydantic.Field(1.0e8, gt=0)
+    """
+    Divergence threshold for BiCGStab solving the Newton step J dx = R.
+    Applied to the squared residual norm relative to ||R||^2.
+    """
+
+    exact_backward_flag: bool = pydantic.Field(default=True)
+    """
+    If True, the backward operation is strictly reversing of all the
+    Newton iterations, including the finite differences and BiCGStab
+    iterations of each step, which is costly. If False, the gradient at the
+    converged values is computed by the adjoint method, which does not keep
+    the iteration graph.
+    """
+
+    adjoint_max_iterations: int = pydantic.Field(100, gt=0)
+    """
+    Maximum number of iteration for BiCGStab in adjoint method
+    """
+
+    adjoint_convergence_threshold: float = pydantic.Field(1.0e-12, gt=0)
+    """
+    Convergence threshold for BiCGStab in adjoint method.
+    Applied to the squared residual norm of the adjoint system as an
+    absolute value.
+    """
+
+    adjoint_divergence_threshold: float = pydantic.Field(1.0e8, gt=0)
+    """
+    Divergence threshold for BiCGStab in adjoint method.
+    Applied to the squared residual norm of the adjoint system as an
+    absolute value.
+    """
+
+    # special keyword to forbid extra fields in pydantic
+    model_config = pydantic.ConfigDict(
+        extra="forbid", frozen=True, validate_default=True
+    )
+
+    @pydantic.model_validator(mode="after")
+    def empty_list_is_not_allowed(self) -> Self:
+        assert len(self.update_keys) > 0, (
+            "Set at least one update item for update_keys in solver settings"
+        )
+
+        return self
+
+    @pydantic.model_validator(mode="after")
+    def convergence_must_be_less_than_divergence(self) -> Self:
+        assert self.convergence_threshold < self.divergence_threshold, (
+            "convergence threshold must be less than divergence_threshold"
+        )
+        return self
+
+    def get_update_keys(self) -> list[str]:
+        return self.update_keys
+
+
 CGPreconditionParameters = Annotated[
     ICGPreconditionSetting,
     PlainValidator(_cg_precondition_validate),
@@ -715,6 +823,7 @@ _name_to_setting: dict[str, IPhlowerIterationSolverSetting] = {
     PhlowerIterationSolverType.anderson.value: (
         AndersonAccelerationSolverSetting
     ),
+    PhlowerIterationSolverType.newton.value: NewtonSolverSetting,
 }
 
 
