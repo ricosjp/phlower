@@ -1,0 +1,147 @@
+﻿:orphan:
+
+phlower.nn.GraphLaplacian
+=========================
+
+.. currentmodule:: phlower.nn
+
+.. autoclass:: GraphLaplacian
+
+   
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+      ~GraphLaplacian.forward
+   
+   
+      ~GraphLaplacian.from_setting
+   
+   
+   
+   
+   
+   
+      ~GraphLaplacian.get_nn_name
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+
+
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~GraphLaplacian.T_destination
+      ~GraphLaplacian.call_super_init
+      ~GraphLaplacian.dump_patches
+      ~GraphLaplacian.training
+   
+   
