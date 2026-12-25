@@ -189,11 +189,11 @@ def test__solve_coefficients_matches_least_squares_for_full_rank():
 
 
 def test__solve_coefficients_ignores_zero_and_duplicate_columns():
-    col = torch.tensor([1.0, 2.0, -1.0])
-    dG = torch.stack([col, torch.zeros(3), col.clone()], dim=1).requires_grad_(
-        True
-    )
-    g = torch.tensor([0.5, 1.0, 0.3], requires_grad=True)
+    col = torch.tensor([1.0, 2.0, -1.0], dtype=torch.float64)
+    dG = torch.stack(
+        [col, torch.zeros(3, dtype=torch.float64), col.clone()], dim=1
+    ).requires_grad_(True)
+    g = torch.tensor([0.5, 1.0, 0.3], dtype=torch.float64, requires_grad=True)
 
     gamma = anderson_module._solve_coefficients(dG, g, regularization=1e-4)
     gamma.sum().backward()
@@ -239,7 +239,7 @@ def test__gradient_is_finite_when_history_is_rank_deficient():
     problem = TorchLinearResidualProblem(A=A, b=b)
     solver = AndersonAccelerationSolver(
         max_iterations=5,
-        convergence_threshold=1e-30,
+        convergence_threshold=0.0,
         divergence_threshold=1e6,
         update_keys=["x"],
         memory_length=10,
