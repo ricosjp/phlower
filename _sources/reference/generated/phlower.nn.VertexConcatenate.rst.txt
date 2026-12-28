@@ -1,0 +1,147 @@
+﻿:orphan:
+
+phlower.nn.VertexConcatenate
+============================
+
+.. currentmodule:: phlower.nn
+
+.. autoclass:: VertexConcatenate
+
+   
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+      ~VertexConcatenate.forward
+   
+   
+      ~VertexConcatenate.from_setting
+   
+   
+   
+   
+   
+   
+      ~VertexConcatenate.get_nn_name
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+
+
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~VertexConcatenate.T_destination
+      ~VertexConcatenate.call_super_init
+      ~VertexConcatenate.dump_patches
+      ~VertexConcatenate.training
+   
+   

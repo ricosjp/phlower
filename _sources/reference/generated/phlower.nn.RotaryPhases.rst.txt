@@ -1,0 +1,147 @@
+﻿:orphan:
+
+phlower.nn.RotaryPhases
+=======================
+
+.. currentmodule:: phlower.nn
+
+.. autoclass:: RotaryPhases
+
+   
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+      ~RotaryPhases.forward
+   
+   
+      ~RotaryPhases.from_setting
+   
+   
+   
+   
+   
+   
+      ~RotaryPhases.get_nn_name
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+   
+
+
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~RotaryPhases.T_destination
+      ~RotaryPhases.call_super_init
+      ~RotaryPhases.dump_patches
+      ~RotaryPhases.training
+   
+   
