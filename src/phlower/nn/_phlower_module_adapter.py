@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from contextlib import AbstractContextManager, nullcontext
+from contextlib import nullcontext
 from pathlib import Path
 
 import torch
@@ -25,7 +25,10 @@ from phlower.nn._interface_module import (
     IPhlowerModuleAdapter,
     IReadonlyReferenceGroup,
 )
-from phlower.nn._utils import attach_location_to_error_message
+from phlower.nn._utils import (
+    attach_location_to_error_message,
+    autocast_context,
+)
 from phlower.settings._group_setting import ModuleSetting
 from phlower.utils import FieldDataOverwriteContext, get_logger
 from phlower.utils.calculation_state import CalculationState
@@ -213,24 +216,21 @@ class PhlowerModuleAdapter(torch.nn.Module, IPhlowerModuleAdapter):
         inputs = phlower_tensor_collection(
             {key: data[key] for key in self._input_keys}
         )
-        precision = nullcontext()
-        if not self._autocast:
-            inputs, precision = _without_autocast(inputs)
 
-        with (
-            FieldDataOverwriteContext(
-                inputs, field_data, self._promotion_input_keys
-            ) as context,
-            torch.no_grad() if self._no_grad else nullcontext(),
-            precision,
-        ):
-            result = self._coeff * self._layer.forward(
-                context.source,
-                field_data=context.field_data,
-                state=state,
-                **kwards,
-            )
-            return phlower_tensor_collection({self._output_key: result})
+        with autocast_context(inputs, enabled=self._autocast) as inputs:
+            with (
+                FieldDataOverwriteContext(
+                    inputs, field_data, self._promotion_input_keys
+                ) as context,
+                torch.no_grad() if self._no_grad else nullcontext(),
+            ):
+                result = self._coeff * self._layer.forward(
+                    context.source,
+                    field_data=context.field_data,
+                    state=state,
+                    **kwards,
+                )
+                return phlower_tensor_collection({self._output_key: result})
 
     def get_core_module(self) -> IPhlowerCoreModule:
         return self._layer
@@ -238,21 +238,3 @@ class PhlowerModuleAdapter(torch.nn.Module, IPhlowerModuleAdapter):
     def finalize_debug(self) -> None:
         for hook in self._finalize_hooks:
             hook()
-
-
-def _without_autocast(
-    inputs: IPhlowerTensorCollections,
-) -> tuple[IPhlowerTensorCollections, AbstractContextManager]:
-    """Inputs cast to float32 and a context that disables autocast, if
-    autocast is enabled on the device of the inputs."""
-    device_type = next(iter(inputs.values())).device.type
-    if not torch.is_autocast_enabled(device_type):
-        return inputs, nullcontext()
-
-    lower = (torch.bfloat16, torch.float16)
-    return (
-        inputs.apply(
-            lambda v: v.to(dtype=torch.float32) if v.dtype in lower else v
-        ),
-        torch.autocast(device_type, enabled=False),
-    )
