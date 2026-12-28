@@ -18,8 +18,6 @@ stages:
 
 default:
   image: ${PHLOWER_IMAGE_REGISTRY}:${PHLOWER_IMAGE_VERSION}-py312-cpu
-  before_script:
-    - tar -xzf venv.tar.gz || true
 
 
 check_system:
@@ -110,6 +108,16 @@ examples:
     - make examples
   tags:
     - gpu
+    - GenuineIntel
+    - sm_75
+  dependencies: []
+
+backward_compat_test:
+  stage: test
+  script:
+    - make install_benchmark
+    - make backward_compat_test
+  tags:
     - GenuineIntel
     - sm_75
   dependencies: []

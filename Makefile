@@ -21,6 +21,9 @@ show_system:
 install:
 	uv sync --refresh --reinstall --python ${PYTHON_VERSION} --extra ${CUDA_TAG} --group dev --group docs ${GRAPHLOW_TAG}
 
+.PHONY: install_benchmark
+install_benchmark:
+	uv sync --refresh --reinstall --python ${PYTHON_VERSION} --group benchmark
 
 .PHONY: sync
 sync:
@@ -54,6 +57,17 @@ e2e_test:
 .PHONY: gpu_test
 gpu_test:
 	uv run pytest tests -m "gpu_test and not e2e_test" --device="cuda:0"
+
+
+.PHONY: backward_compat_test
+backward_compat_test:
+	uv run asv machine --yes
+	@for commits in benchmarks/correctness/*/commits.txt; do \
+		dir=$${commits%/*}; \
+		uv run --group benchmark asv run "HASHFILE:$$commits" \
+			--bench "^correctness[.]$${dir##*/}[.]" || exit $$?; \
+		uv run python3 "$$dir/compare.py" || exit $$?; \
+	done
 
 
 .PHONY: lint

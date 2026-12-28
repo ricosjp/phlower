@@ -171,3 +171,7 @@ tests/data
 
 # Misc
 .DS_Store
+
+
+# asv test
+.asv/
