@@ -68,6 +68,10 @@ Choosing a Solver
      - Barzilai-Borwein updates.
    * - ``broyden``
      - Limited-memory Broyden updates.
+   * - ``anderson``
+     - Anderson acceleration of the fixed-point iteration.
+   * - ``newton``
+     - Jacobian-free Newton-Krylov method.
    * - ``cg`` / ``bicgstab``
      - Conjugate gradient / BiCGStab methods for linear systems.
 
@@ -291,6 +295,22 @@ the remaining options below belong under ``solver_parameters``.
      - ``false``
      - Compatibility option that returns the current iterate on any stopping
        condition. Keep ``false`` for new configurations.
+   * - ``exact_backward_flag``
+     - ``true``
+     - Differentiates through the executed iterations. With ``false``, computes
+       gradients using the adjoint method.
+   * - ``adjoint_max_iterations``
+     - ``100``
+     - Iteration limit of BiCGStab for the adjoint system.
+   * - ``adjoint_convergence_threshold``
+     - ``1.0e-12``
+     - Positive threshold for the absolute squared residual norm of the
+       adjoint system.
+   * - ``adjoint_divergence_threshold``
+     - ``1.0e8``
+     - Divergence threshold for the same quantity.
+
+The ``adjoint_*`` parameters are used only with ``exact_backward_flag: false``.
 
 For a group returning an operator value under ``u``, the following fragment
 configures the steady equation :math:`F(u)=0`:
@@ -342,6 +362,9 @@ Precautions
 
 * The step-size denominator fallback depends on the numerical scale.
   Check its behavior for the data and problem formulation.
+* With ``exact_backward_flag: false``, the gradient assumes that the residual
+  vanishes at the returned values. The solver logs a warning when it has not
+  converged. See `General Precautions`_ for the adjoint method.
 
 Limited-Memory Broyden (broyden)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -425,6 +448,22 @@ Set ``solver_type: broyden`` on the group. Configure the following under
    * - ``exit_before_update_when_diverged``
      - ``false``
      - Returns the current iterate instead of the next candidate on divergence.
+   * - ``exact_backward_flag``
+     - ``true``
+     - Differentiates through the executed iterations. With ``false``, computes
+       gradients using the adjoint method.
+   * - ``adjoint_max_iterations``
+     - ``100``
+     - Iteration limit of BiCGStab for the adjoint system.
+   * - ``adjoint_convergence_threshold``
+     - ``1.0e-8``
+     - Positive threshold for the absolute squared residual norm of the
+       adjoint system.
+   * - ``adjoint_divergence_threshold``
+     - ``1.0e8``
+     - Divergence threshold for the same quantity.
+
+The ``adjoint_*`` parameters are used only with ``exact_backward_flag: false``.
 
 For a group returning an operator value under ``u``, this fragment configures
 Broyden for the steady equation :math:`F(u)=0`:
@@ -464,6 +503,337 @@ Precautions
   that would otherwise be returned.
 * Increasing ``memory_length`` retains more history and
   increases storage and computation, without guaranteeing faster convergence.
+* With ``exact_backward_flag: false``, the gradient assumes that the residual
+  vanishes at the returned values. See `General Precautions`_ for the adjoint
+  method.
+
+
+Anderson Acceleration (anderson)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Iteration Scheme
+~~~~~~~~~~~~~~~~
+
+Anderson acceleration [Anderson1965]_ [WalkerNi2011]_ seeks a zero of
+:math:`R(u)` by accelerating the fixed-point iteration
+:math:`u \leftarrow u-R(u)`. Each update combines several recent iterates and
+residuals instead of using only the latest one.
+
+Let :math:`r_k=R(u_k)` and :math:`m_k=\min(k, m)`, where :math:`m` is
+``memory_length``. The differences from the latest iterate are:
+
+.. math::
+
+   \Delta u_j = u_{k-j}-u_k, \quad
+   \Delta r_j = r_{k-j}-r_k
+   \quad (j=1,\dots,m_k).
+
+With :math:`\Delta R_k=[\Delta r_1,\dots,\Delta r_{m_k}]`, the coefficients
+:math:`\theta` are chosen to make :math:`r_k+\Delta R_k\theta` small, by solving
+a regularized least-squares problem:
+
+.. math::
+
+   (\Delta R_k^{\mathsf{T}}\Delta R_k+\lambda D_k)\,\theta
+   = -\Delta R_k^{\mathsf{T}}r_k,
+   \quad
+   D_k=\operatorname{diag}(\Delta R_k^{\mathsf{T}}\Delta R_k),
+
+where :math:`\lambda` is ``regularization``. The next iterate is:
+
+.. math::
+
+   u_{k+1} = u_k-\beta r_k
+   +\sum_{j=1}^{m_k}\theta_j(\Delta u_j-\beta\Delta r_j),
+
+where :math:`\beta` is ``mixing``. The first update has no differences and is
+:math:`u_1=u_0-\beta R(u_0)`.
+
+The transpose products denote inner products over all entries of a tensor.
+Because :math:`\lambda` is multiplied by :math:`D_k`, each difference is
+regularized relative to its own magnitude. Differences at round-off level
+compared with the largest one receive zero coefficients.
+
+Histories and coefficients are independent for each updated key and start
+empty on every solver invocation.
+
+Configuration
+~~~~~~~~~~~~~
+
+Set ``solver_type: anderson`` on the group. Configure the following under
+``solver_parameters``:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 15 55
+
+   * - Parameter
+     - Default
+     - Meaning
+   * - ``update_keys``
+     - Required
+     - Nonempty list of updated tensors, present in the group's inputs
+       and outputs.
+   * - ``operator_keys``
+     - ``[]``
+     - Selects operator outputs. If empty, uses :math:`F(u)=G_U(u)-u`.
+       Residual keys must match ``update_keys`` for the per-tensor updates.
+   * - ``memory_length``
+     - ``10``
+     - Positive integer limiting the differences used per updated key.
+   * - ``mixing``
+     - ``1.0``
+     - Positive mixing (damping) parameter :math:`\beta`. ``1.0`` means no
+       damping.
+   * - ``regularization``
+     - ``0.0001``
+     - Positive relative regularization :math:`\lambda` of the least-squares
+       problem.
+   * - ``convergence_threshold``
+     - ``0.01``
+     - Positive threshold for each tensor's absolute residual norm.
+   * - ``divergence_threshold``
+     - ``100``
+     - Residual-norm threshold for divergence; must exceed the convergence
+       threshold.
+   * - ``max_iterations``
+     - ``100``
+     - Positive integer limiting the number of iterations.
+   * - ``exit_before_update_when_diverged``
+     - ``false``
+     - Returns the current iterate instead of the next candidate on divergence.
+   * - ``exact_backward_flag``
+     - ``true``
+     - Differentiates through the executed iterations. With ``false``, computes
+       gradients using the adjoint method.
+   * - ``adjoint_max_iterations``
+     - ``100``
+     - Iteration limit of BiCGStab for the adjoint system.
+   * - ``adjoint_convergence_threshold``
+     - ``1.0e-12``
+     - Positive threshold for the absolute squared residual norm of the
+       adjoint system.
+   * - ``adjoint_divergence_threshold``
+     - ``1.0e8``
+     - Divergence threshold for the same quantity.
+
+The ``adjoint_*`` parameters are used only with ``exact_backward_flag: false``.
+
+For a group returning an operator value under ``u``, this fragment configures
+Anderson acceleration for the steady equation :math:`F(u)=0`:
+
+.. code-block:: yaml
+
+   solver_type: anderson
+   is_steady_problem: true
+   solver_parameters:
+     update_keys: [u]
+     operator_keys: [u]
+     memory_length: 10
+     mixing: 1.0
+     regularization: 0.0001
+     convergence_threshold: 0.000001
+     divergence_threshold: 100
+     max_iterations: 100
+
+
+Convergence
+~~~~~~~~~~~
+
+Before each update, the solver measures :math:`\lVert R(u_k)\rVert_2` over the
+whole tensor for every updated key. These norms are absolute, not normalized
+by the initial residual or tensor size.
+
+* Convergence requires every residual norm to be strictly below
+  ``convergence_threshold``.
+* Divergence is detected when every residual norm is strictly above
+  ``divergence_threshold`` and produces a warning. One large residual alone
+  does not trigger this check when multiple tensors are updated.
+* Reaching ``max_iterations`` also stops the solver.
+* By default, the returned value includes one more update after the stopping
+  criterion is evaluated. Its residual is not rechecked. Use
+  ``exit_before_update_when_diverged`` to omit that update on divergence.
+
+Precautions
+~~~~~~~~~~~
+
+* Nonfinite initial updated values, residuals, residual norms, or adopted
+  updates raise ``FloatingPointError``. This includes a nonfinite final update
+  that would otherwise be returned.
+* If the iteration oscillates or diverges, a ``mixing`` value below ``1.0``
+  shortens the step along the residual, at the possible cost of more
+  iterations.
+* Increasing ``memory_length`` retains more history and increases storage and
+  computation, without guaranteeing faster convergence.
+* With ``exact_backward_flag: false``, the gradient assumes that the residual
+  vanishes at the returned values. The solver logs a warning when it has not
+  converged. See `General Precautions`_ for the adjoint method.
+
+
+Newton (newton)
+^^^^^^^^^^^^^^^
+
+Iteration Scheme
+~~~~~~~~~~~~~~~~
+
+Newton's method seeks a zero of :math:`R(u)` using the residual Jacobian
+:math:`J(u)=\partial R/\partial u`:
+
+.. math::
+
+   J(u_k)\,\delta_k &= R(u_k), \\
+   u_{k+1} &= u_k-\delta_k.
+
+Phlower uses a Jacobian-free Newton-Krylov method [ChanJackson1984]_
+[KnollKeyes2004]_. The linear system of each Newton step is solved by BiCGStab
+without preconditioning, starting from zero. The Jacobian is never constructed; its product with a
+vector :math:`v` is approximated by a forward difference of the residual:
+
+.. math::
+
+   J(u_k)v &\approx \frac{R(u_k+\varepsilon v)-R(u_k)}{\varepsilon}, \\
+   \varepsilon &= \sqrt{\varepsilon_{\mathrm{mach}}}\,
+   \frac{1+\lVert u_k\rVert_2+\lVert R(u_k)\rVert_2}{\lVert v\rVert_2},
+
+where :math:`\varepsilon_{\mathrm{mach}}` is the machine epsilon of the data
+type.
+
+Configuration
+~~~~~~~~~~~~~
+
+Set ``solver_type: newton`` on the group. Configure the following under
+``solver_parameters``:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 15 55
+
+   * - Parameter
+     - Default
+     - Meaning
+   * - ``update_keys``
+     - Required
+     - Nonempty list of updated tensors, present in the group's inputs
+       and outputs.
+   * - ``operator_keys``
+     - ``[]``
+     - Selects operator outputs. If empty, uses :math:`F(u)=G_U(u)-u`.
+       Residual keys must match ``update_keys``.
+   * - ``convergence_threshold``
+     - ``0.01``
+     - Positive threshold for each tensor's absolute residual norm.
+   * - ``divergence_threshold``
+     - ``100``
+     - Residual-norm threshold for divergence; must exceed the convergence
+       threshold.
+   * - ``max_iterations``
+     - ``100``
+     - Positive integer limiting the number of Newton iterations.
+   * - ``exit_before_update_when_diverged``
+     - ``false``
+     - Returns the current iterate instead of the next candidate on divergence.
+   * - ``linear_max_iterations``
+     - ``100``
+     - Iteration limit of BiCGStab in each Newton step; must be greater than
+       one.
+   * - ``linear_convergence_threshold``
+     - ``1.0e-8``
+     - Positive threshold for the relative squared residual of the linear
+       system defined below.
+   * - ``linear_divergence_threshold``
+     - ``1.0e8``
+     - Divergence threshold for the same quantity.
+   * - ``exact_backward_flag``
+     - ``true``
+     - Differentiates through the executed iterations, including the
+       finite differences and BiCGStab iterations of each step. With
+       ``false``, computes gradients using the adjoint method.
+   * - ``adjoint_max_iterations``
+     - ``100``
+     - Iteration limit of BiCGStab for the adjoint system.
+   * - ``adjoint_convergence_threshold``
+     - ``1.0e-12``
+     - Positive threshold for the absolute squared residual norm of the
+       adjoint system.
+   * - ``adjoint_divergence_threshold``
+     - ``1.0e8``
+     - Divergence threshold for the same quantity.
+
+The ``adjoint_*`` parameters are used only with ``exact_backward_flag: false``.
+
+For a group returning an operator value under ``u``, this fragment configures
+Newton's method for the steady equation :math:`F(u)=0`:
+
+.. code-block:: yaml
+
+   solver_type: newton
+   is_steady_problem: true
+   solver_parameters:
+     update_keys: [u]
+     operator_keys: [u]
+     convergence_threshold: 0.000001
+     divergence_threshold: 100
+     max_iterations: 20
+     linear_max_iterations: 100
+     linear_convergence_threshold: 1.0e-8
+     exact_backward_flag: false
+
+
+Convergence
+~~~~~~~~~~~
+
+Before each update, the solver measures :math:`\lVert R(u_k)\rVert_2` over the
+whole tensor for every updated key. These norms are absolute, not normalized
+by the initial residual or tensor size.
+
+* Convergence requires every residual norm to be strictly below
+  ``convergence_threshold``.
+* Divergence is detected when every residual norm is strictly above
+  ``divergence_threshold`` and produces a warning. One large residual alone
+  does not trigger this check when multiple tensors are updated.
+* Reaching ``max_iterations`` also stops the solver.
+* By default, the returned value includes one more Newton update after the
+  stopping criterion is evaluated. Its residual is not rechecked. Use
+  ``exit_before_update_when_diverged`` to omit that update on divergence.
+
+The linear system of each Newton step has its own criterion, relative to the
+current residual:
+
+.. math::
+
+   c = \frac{\lVert J(u_k)\delta-R(u_k)\rVert_2^2}{\lVert R(u_k)\rVert_2^2}.
+
+For example, ``linear_convergence_threshold: 1.0e-8`` requires
+:math:`\lVert J\delta-R\rVert_2` below :math:`10^{-4}\lVert R\rVert_2`.
+If the linear solve does not converge, the approximate step is still used. A
+warning is logged only when it diverges or breaks down.
+
+Precautions
+~~~~~~~~~~~
+
+* Each BiCGStab iteration evaluates the group up to twice. One Newton iteration
+  is therefore much more expensive than one iteration of ``bb``, ``broyden``,
+  or ``anderson``; compare the number of group evaluations rather than the
+  number of iterations.
+* No line search or other globalization is applied. Convergence is expected
+  only from an initial value sufficiently close to the solution.
+* The finite difference limits the accuracy of :math:`Jv` to a relative error
+  of about :math:`\sqrt{\varepsilon_{\mathrm{mach}}}`, which is
+  :math:`3.5\times 10^{-4}` for ``float32``. Values of
+  ``linear_convergence_threshold`` much smaller than ``1e-8`` cannot be reached
+  in ``float32``.
+* The residual must be differentiable near the iterates, and its Jacobian must
+  be nonsingular. A singular or ill-conditioned Jacobian can break down the
+  linear solve.
+* Nonfinite initial updated values, residuals, residual norms, or adopted
+  updates raise ``FloatingPointError``. This includes a nonfinite final update
+  that would otherwise be returned.
+* With ``exact_backward_flag: true``, the graph of every group evaluation is
+  kept, including those in BiCGStab, which can require a large amount of
+  memory.
+* With ``exact_backward_flag: false``, the gradient assumes that the residual
+  vanishes at the returned values. See `General Precautions`_ for the adjoint
+  method.
 
 
 Conjugate Gradient (cg)
@@ -819,6 +1189,22 @@ References
 .. [Broyden1965] C. G. Broyden.
     A Class of Methods for Solving Nonlinear Simultaneous Equations
     *Journal: Math. Comp.* 19 (1965), 577-593
+
+.. [Anderson1965] Donald G. Anderson.
+    Iterative Procedures for Nonlinear Integral Equations
+    *Journal of the ACM*, 12(4):547-560, 1965.
+
+.. [WalkerNi2011] Homer F. Walker and Peng Ni.
+    Anderson Acceleration for Fixed-Point Iterations
+    *SIAM Journal on Numerical Analysis*, 49(4):1715-1735, 2011.
+
+.. [ChanJackson1984] Tony F. Chan and Kenneth R. Jackson.
+    Nonlinearly Preconditioned Krylov Subspace Methods for Discrete Newton Algorithms
+    *SIAM Journal on Scientific and Statistical Computing*, 5(3):533-542, 1984.
+
+.. [KnollKeyes2004] D. A. Knoll and D. E. Keyes.
+    Jacobian-free Newton-Krylov methods: a survey of approaches and applications
+    *Journal of Computational Physics*, 193(2):357-397, 2004.
 
 .. [CG1952] Hestenes, Magnus R.; Stiefel, Eduard
     Methods of Conjugate Gradients for Solving Linear Systems
