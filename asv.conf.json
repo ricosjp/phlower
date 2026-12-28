@@ -1,0 +1,22 @@
+{
+    "version": 1,
+    "project": "phlower",
+    "repo": ".",
+    "dvcs": "phlower",
+    "plugins": [".asv_git"],
+    "branches": ["main"],
+
+    "environment_type": "uv",
+    "pythons": ["3.12"],
+
+    "benchmark_dir": "benchmarks",
+    "env_dir": ".asv/env",
+    "results_dir": ".asv/results",
+    "html_dir": ".asv/html",
+    "build_command": [
+        "/usr/bin/env uv build --wheel --out-dir {build_cache_dir}"
+    ],
+    "install_command": [
+        "UV_PROJECT_ENVIRONMENT={env_dir} /usr/bin/env uv sync --inexact --extra cpu --no-editable --reinstall-package {project}"
+    ]
+}
