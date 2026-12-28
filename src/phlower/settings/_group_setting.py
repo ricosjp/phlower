@@ -144,6 +144,14 @@ class GroupModuleSetting(
     A Flag not to calculate gradient. Defauls to False.
     """
 
+    autocast: bool = Field(True, frozen=True)
+    """
+    If False, this group runs in float32 when the forward pass runs under
+    autocast mixed precision: its lower-precision inputs are cast to float32
+    and autocast is disabled inside it, for its iteration solver and all of
+    its modules whatever their own autocast is. Defaults to True.
+    """
+
     solver_type: str = Field("none", frozen=True)
     """
     Solver name calculating in iteration loop

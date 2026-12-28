@@ -28,11 +28,16 @@ from phlower.nn._interface_module import (
     IReadonlyReferenceGroup,
 )
 from phlower.nn._iteration_solvers import EmptySolver, get_iteration_solver
-from phlower.nn._phlower_module_adapter import PhlowerModuleAdapter
+from phlower.nn._phlower_module_adapter import (
+    PhlowerModuleAdapter,
+)
 from phlower.nn._preset_group_module_adapter import (
     PhlowerPresetGroupModuleAdapter,
 )
-from phlower.nn._utils import attach_location_to_error_message
+from phlower.nn._utils import (
+    attach_location_to_error_message,
+    autocast_context,
+)
 from phlower.services.drawers import MermaidDrawer
 from phlower.settings._group_setting import (
     AdaptorGroupModuleSetting,
@@ -154,6 +159,7 @@ class PhlowerGroupModule(
             iteration_solver=solver_cls.from_setting(setting.solver_parameters),
             time_series_length=setting.time_series_length,
             promotion_input_keys=setting.get_promotion_input_keys(),
+            autocast=setting.autocast,
         )
 
     def __init__(
@@ -168,6 +174,7 @@ class PhlowerGroupModule(
         iteration_solver: IFIterationSolver | None = None,
         time_series_length: int | None = None,
         promotion_input_keys: list[str] | None = None,
+        autocast: bool = True,
         **kwards,
     ) -> None:
         super().__init__(**kwards)
@@ -184,6 +191,7 @@ class PhlowerGroupModule(
         self._iteration_solver = iteration_solver
         self._time_series_length = time_series_length or 0
         self._promotion_input_keys = promotion_input_keys or []
+        self._autocast = autocast
 
         assert self._time_series_length >= -1
         self._parent_prefix = ""
@@ -284,25 +292,29 @@ class PhlowerGroupModule(
         state: CalculationState | None = None,
         **kwards,
     ) -> IPhlowerTensorCollections:
-        with FieldDataOverwriteContext(
-            source=data,
-            field=field_data,
-            replacement_keys=self._promotion_input_keys,
-        ) as context:
-            if self.do_time_series_iteration(context.source):
-                return self._forward_time_series(
+
+        with autocast_context(data, enabled=self._autocast) as data:
+            with (
+                FieldDataOverwriteContext(
+                    source=data,
+                    field=field_data,
+                    replacement_keys=self._promotion_input_keys,
+                ) as context,
+            ):
+                if self.do_time_series_iteration(context.source):
+                    return self._forward_time_series(
+                        context.source,
+                        field_data=context.field_data,
+                        state=state,
+                        **kwards,
+                    )
+
+                return self._forward(
                     context.source,
                     field_data=context.field_data,
                     state=state,
                     **kwards,
                 )
-
-            return self._forward(
-                context.source,
-                field_data=context.field_data,
-                state=state,
-                **kwards,
-            )
 
     def _forward_time_series(
         self,

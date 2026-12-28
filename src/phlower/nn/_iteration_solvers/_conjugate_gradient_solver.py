@@ -247,7 +247,13 @@ def _cg_core(
                 break
 
         if not self._is_converged:
-            total_residual = sum(criteria.values()).detach().to("cpu").numpy()
+            # numpy has no bfloat16, which the residual has under autocast.
+            total_residual = (
+                sum(criteria.values())
+                .detach()
+                .to("cpu", dtype=torch.float32)
+                .numpy()
+            )
             message = (
                 "CG solver not converged. "
                 f"iter: {self._n_iterated}, residual: {total_residual}"

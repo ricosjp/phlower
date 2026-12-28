@@ -11,7 +11,9 @@ formed: J v is approximated by a forward difference of the residual,
     eps = sqrt(machine epsilon) * (1 + ||x|| + ||R(x)||) / ||v||.
 
 The relative error of J v is at least about sqrt(machine epsilon), i.e.
-3.5e-4 in float32, which limits the accuracy of each Newton step.
+3.5e-4 in float32, which limits the accuracy of each Newton step. Under
+autocast, the residual is only as accurate as the autocast dtype, so its
+machine epsilon is used instead (sqrt(eps) = 8.8e-2 in bfloat16).
 
 All update keys are packed into a single vector so that the Newton step
 covers the coupled system.
@@ -124,7 +126,15 @@ def _newton_step(
     # solution R vanishes and the step becomes relative to x.
     # R has the dimension of x (R = u - u(t) - D[u] dt), so they can be added.
     step_scale = 1.0 + torch.linalg.norm(x_packed) + rhs_norm
-    rel_step = _fd_relative_step(x_packed.dtype)
+    # Under autocast, matrix products in R are rounded to the autocast dtype
+    # whatever the dtype of x is, so the dtype of x does not tell the accuracy
+    # of R. A step smaller than that rounding would be lost in it.
+    device_type = x_packed.device.type
+    rel_step = _fd_relative_step(
+        torch.get_autocast_dtype(device_type)
+        if torch.is_autocast_enabled(device_type)
+        else x_packed.dtype
+    )
 
     def jacobian_matvec(
         v: IPhlowerTensorCollections,

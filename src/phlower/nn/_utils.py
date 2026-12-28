@@ -1,8 +1,10 @@
 import pathlib
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from typing import TypeVar
 
 import numpy as np
+import torch
 from phlower_tensor.collections import IPhlowerTensorCollections
 
 from phlower.nn._interface_module import IPhlowerModuleAdapter
@@ -47,6 +49,29 @@ def attach_location_to_error_message(
                 raise ex from e
 
     return wrapper
+
+
+@contextmanager
+def autocast_context(
+    inputs: IPhlowerTensorCollections, *, enabled: bool = True
+) -> Generator[IPhlowerTensorCollections, None, None]:
+    device_type = next(iter(inputs.values())).device.type
+    if enabled or not torch.is_autocast_enabled(device_type):
+        yield inputs
+        return
+
+    with torch.autocast(device_type, enabled=False):
+        yield _cast_autocasted_dtype_to_float32(inputs)
+        return
+
+
+def _cast_autocasted_dtype_to_float32(
+    inputs: IPhlowerTensorCollections,
+) -> IPhlowerTensorCollections:
+    lower = (torch.bfloat16, torch.float16)
+    return inputs.apply(
+        lambda v: v.to(dtype=torch.float32) if v.dtype in lower else v
+    )
 
 
 # region Debug Helper
